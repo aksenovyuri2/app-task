@@ -168,10 +168,10 @@ let busy = false;
 function safeUrl(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function toast(msg) { const t = el("div", "toast", msg); document.body.append(t); setTimeout(() => t.remove(), 3500); }
-function setPhoto(node, url) {
+function setPhoto(node, url, emoji) {
   const u = safeUrl(url);
   if (u) node.style.backgroundImage = `url("${u.replace(/"/g, "%22")}")`;
-  else node.textContent = "✨";
+  else node.textContent = emoji || "✨";
 }
 
 /* ---------- navigation ---------- */
@@ -225,7 +225,7 @@ async function saveSwipe(id, verdict) {
 /* ---------- deck ---------- */
 function buildCard(a) {
   const c = el("article", "card");
-  const photo = el("div", "photo"); setPhoto(photo, a.image_url); c.append(photo);
+  const photo = el("div", "photo"); setPhoto(photo, a.image_url, a.emoji); c.append(photo);
   for (const k of ["yes", "no", "super"]) c.append(el("div", "stamp " + k, { yes: "ХОЧУ", no: "НЕТ", super: "ОЧЕНЬ!" }[k]));
   const body = el("div", "body");
   body.append(el("h2", null, a.title));
@@ -341,7 +341,7 @@ async function loadRanking() {
   data.forEach((r, i) => {
     const row = el("div", "row" + (r.is_match ? " match" : ""));
     row.append(el("div", "n", String(i + 1)));
-    const th = el("div", "thumb"); setPhoto(th, r.image_url); row.append(th);
+    const th = el("div", "thumb"); setPhoto(th, r.image_url, r.emoji); row.append(th);
     const info = el("div", "info");
     const t = el("div", "t");
     const link = safeUrl(r.url);
