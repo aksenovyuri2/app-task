@@ -243,7 +243,7 @@
     <button id="tieHint" class="tie-hint hidden" data-goto="duel"></button>
     <div id="podium" class="podium hidden"></div>
     <div id="rankList"><div class="loading">Считаю…</div></div>
-    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим<br>При равных баллах выше тот, кто чаще побеждал в дуэлях</div>
+    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим<br>При равных баллах порядок решают ваши ответы в дуэлях</div>
   </section>
 </main>
 
@@ -469,10 +469,11 @@ async function loadRanking() {
   const { data, error } = await sb.from("date_ranking").select("*");
   list.innerHTML = ""; podium.innerHTML = "";
   if (error) { podium.classList.add("hidden"); list.append(el("div", "empty", "Не получилось загрузить: " + error.message)); return; }
-  data.sort(rankOrder);
-  const pending = await openDuels(data);
-  $("tieHint").textContent = pending.length ? `⚔ Есть ничьи: ${pending.length} ${plural(pending.length, ["пара ждёт", "пары ждут", "пар ждут"])} дуэли` : "";
-  $("tieHint").classList.toggle("hidden", !pending.length);
+  const duels = await fetchDuels();
+  data.splice(0, data.length, ...orderWithDuels(data, duels));
+  const next = nextDuel(data, duels.filter(d => d.person === me));
+  $("tieHint").textContent = next ? `⚔ Есть ничьи — ещё ≈${next.remaining} ${plural(next.remaining, ["вопрос", "вопроса", "вопросов"])}, чтобы расставить их по местам` : "";
+  $("tieHint").classList.toggle("hidden", !next);
   if (!data.length) { podium.classList.add("hidden"); list.append(el("div", "empty", "Пока нет ни одного варианта")); return; }
 
   const matches = data.filter(r => r.is_match).length;
@@ -511,35 +512,117 @@ async function loadRanking() {
   });
 }
 
-/* ---------- duels: break ties between equally rated options ---------- */
-function rankOrder(x, y) {
-  return (y.is_match === true) - (x.is_match === true) || y.score - x.score
-    || (y.duel_net || 0) - (x.duel_net || 0) || x.title.localeCompare(y.title, "ru");
-}
+/* ---------- duels: break ties between equally rated options ----------
+   Each person's answers are treated as comparisons in a binary-insertion sort of every tie group.
+   Answers are reused transitively (A > B and B > C means A > C is never asked), so a group of
+   n options needs about n·log2(n) answers instead of n·(n−1)/2 for every possible pair. */
+function byScore(x, y) { return (y.is_match === true) - (x.is_match === true) || y.score - x.score; }
+function baseOrder(x, y) { return byScore(x, y) || x.title.localeCompare(y.title, "ru"); }
 function plural(n, [one, few, many]) {
   const m10 = n % 10, m100 = n % 100;
   return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 }
 const pairKey = (x, y) => (x < y ? x + "|" + y : y + "|" + x);
 
-// Pairs of liked options with the same score that the current person has not compared yet.
-async function openDuels(rows) {
-  const { data, error } = await sb.from("date_duels").select("a, b").eq("person", me);
+async function fetchDuels() {
+  const { data, error } = await sb.from("date_duels").select("person, a, b, winner");
   if (error) { toast("Не получилось загрузить дуэли: " + error.message); return []; }
-  const done = new Set(data.map(d => pairKey(d.a, d.b)));
-  const groups = new Map();
-  for (const r of rows) {
+  return data;
+}
+
+// Tie groups (liked options with equal match flag and score), highest first.
+function tieGroups(rows) {
+  const groups = [];
+  for (const r of [...rows].sort(baseOrder)) {
     if (r.score <= 0) continue;
-    const k = `${r.is_match}|${r.score}`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(r);
+    const last = groups[groups.length - 1];
+    if (last && last[0].score === r.score && last[0].is_match === r.is_match) last.push(r); else groups.push([r]);
   }
-  const pairs = [];
-  for (const g of groups.values())
-    for (let i = 0; i < g.length; i++)
-      for (let j = i + 1; j < g.length; j++)
-        if (!done.has(pairKey(g[i].id, g[j].id))) pairs.push([g[i], g[j]]);
-  return pairs;
+  return groups.filter(g => g.length > 1);
+}
+
+// Comparator from one person's answers: 1 if x is better, -1 if y is, 0 if "same", undefined if unknown.
+function makeCmp(answers) {
+  const direct = new Map(), better = new Map();
+  for (const d of answers) {
+    direct.set(pairKey(d.a, d.b), d.winner);
+    if (!d.winner) continue;
+    const loser = d.winner === d.a ? d.b : d.a;
+    if (!better.has(d.winner)) better.set(d.winner, new Set());
+    better.get(d.winner).add(loser);
+  }
+  const reaches = (from, to) => {
+    const seen = new Set([from]), stack = [from];
+    while (stack.length) {
+      for (const n of better.get(stack.pop()) || []) {
+        if (n === to) return true;
+        if (!seen.has(n)) { seen.add(n); stack.push(n); }
+      }
+    }
+    return false;
+  };
+  return (x, y) => {
+    const k = pairKey(x.id, y.id);
+    if (direct.has(k)) { const w = direct.get(k); return w === x.id ? 1 : w === y.id ? -1 : 0; }
+    if (reaches(x.id, y.id)) return 1;
+    if (reaches(y.id, x.id)) return -1;
+    return undefined;
+  };
+}
+
+const log2ceil = (n) => Math.ceil(Math.log2(n));
+
+// Binary-insertion sort, best first. Without a fallback it stops at the first unknown
+// comparison and returns it as the next question, with an estimate of questions left.
+function insertionSort(items, cmp, fallback) {
+  const list = [...items].sort((a, b) => (a.id < b.id ? -1 : 1));   // stable order across visits
+  const sorted = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      let c = cmp(item, sorted[mid]);
+      if (c === undefined) {
+        if (!fallback) {
+          let remaining = log2ceil(hi - lo + 1);
+          for (let j = i + 1; j < list.length; j++) remaining += log2ceil(j + 1);
+          return { ask: [item, sorted[mid]], remaining };
+        }
+        c = fallback(item, sorted[mid]);
+      }
+      if (c > 0) hi = mid; else lo = mid + 1;
+    }
+    sorted.splice(lo, 0, item);
+  }
+  return { order: sorted };
+}
+
+// Final order: within each tie group, add up the positions (Borda count) from each person
+// who has fully ordered that group; a half-finished order would only add noise.
+function orderWithDuels(rows, duels) {
+  const cmps = Object.keys(PEOPLE).map(p => makeCmp(duels.filter(d => d.person === p)));
+  const points = new Map();
+  for (const g of tieGroups(rows))
+    for (const cmp of cmps) {
+      const { order } = insertionSort(g, cmp);
+      if (order) order.forEach((r, i) => points.set(r.id, (points.get(r.id) || 0) + g.length - i));
+    }
+  return [...rows].sort((x, y) => byScore(x, y) || (points.get(y.id) || 0) - (points.get(x.id) || 0)
+    || (y.duel_net || 0) - (x.duel_net || 0) || x.title.localeCompare(y.title, "ru"));
+}
+
+// The current person's next question, starting from the highest tie group.
+function nextDuel(rows, myAnswers) {
+  const cmp = makeCmp(myAnswers);
+  let first = null, remaining = 0;
+  for (const g of tieGroups(rows)) {
+    const res = insertionSort(g, cmp);
+    if (!res.ask) continue;
+    remaining += res.remaining;
+    if (!first) first = res.ask;
+  }
+  return first && { pair: first, remaining };
 }
 
 let duelBusy = false;
@@ -547,20 +630,18 @@ async function loadDuel() {
   const body = $("duelBody");
   const { data, error } = await sb.from("date_ranking").select("*");
   if (error) { body.innerHTML = ""; body.append(el("div", "empty", "Не получилось загрузить: " + error.message)); return; }
-  data.sort(rankOrder);
-  const pairs = await openDuels(data);
+  const duels = await fetchDuels();
+  const next = nextDuel(data, duels.filter(d => d.person === me));
   body.innerHTML = "";
-  if (!pairs.length) {
+  if (!next) {
     $("duelSub").textContent = "Выбери один из двух вариантов";
     const e = el("div", "empty");
     e.append(el("div", "big", "🏆"), el("h3", null, "Ничьих нет"),
-      el("div", null, "Все варианты с одинаковым баллом ты уже сравнил(а). Новые пары появятся, когда изменится рейтинг."));
+      el("div", null, "Все варианты с одинаковым баллом уже расставлены по местам. Новые вопросы появятся, когда изменится рейтинг."));
     const b = el("button", "btn", "Открыть рейтинг"); b.onclick = () => tab("rank"); e.append(b);
     body.append(e); return;
   }
-  // Start with the closest pair: options whose duel results are most even.
-  pairs.sort((p, q) => Math.abs((p[0].duel_net || 0) - (p[1].duel_net || 0)) - Math.abs((q[0].duel_net || 0) - (q[1].duel_net || 0)) || Math.random() - .5);
-  const [x, y] = Math.random() < .5 ? pairs[0] : [pairs[0][1], pairs[0][0]];
+  const [x, y] = Math.random() < .5 ? next.pair : [next.pair[1], next.pair[0]];
   $("duelSub").textContent = `Оба варианта набрали ${scoreText(x.score)}${x.is_match ? " и понравились вам обоим" : ""}`;
 
   const duel = el("div", "duel");
@@ -581,7 +662,7 @@ async function loadDuel() {
   const foot = el("div", "duel-foot");
   const same = el("button", "ghost", "Одинаково"); same.onclick = () => pickDuel(x, y, null, cards, null);
   foot.append(same); body.append(foot);
-  body.append(el("div", "duel-left", `Осталось пар: ${pairs.length}`));
+  body.append(el("div", "duel-left", `Осталось примерно ${next.remaining} ${plural(next.remaining, ["вопрос", "вопроса", "вопросов"])}`));
 }
 
 async function pickDuel(x, y, winner, cards, chosen) {
