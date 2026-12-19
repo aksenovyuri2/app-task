@@ -48,11 +48,12 @@
   .who-chip .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; background: linear-gradient(135deg, var(--violet), var(--pink)); }
   .who-chip small { color: var(--muted); font-weight: 500; }
 
-  nav { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; margin: 12px auto 0; background: var(--glass); border: 1px solid var(--stroke); border-radius: 999px; width: min(260px, 80vw); backdrop-filter: blur(12px); }
+  nav { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 4px; margin: 12px auto 0; background: var(--glass); border: 1px solid var(--stroke); border-radius: 999px; width: min(340px, 92vw); backdrop-filter: blur(12px); }
   nav button { position: relative; z-index: 1; padding: 9px 0; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--muted); transition: color .25s; }
   nav button.active { color: #2a1020; }
-  nav .slider { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: linear-gradient(135deg, #fff, #ffe3ec); box-shadow: 0 4px 14px -4px rgba(255,111,168,.6); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
-  nav.rank .slider { transform: translateX(100%); }
+  nav .slider { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px; background: linear-gradient(135deg, #fff, #ffe3ec); box-shadow: 0 4px 14px -4px rgba(255,111,168,.6); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+  nav[data-i="1"] .slider { transform: translateX(100%); }
+  nav[data-i="2"] .slider { transform: translateX(200%); }
 
   main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 16px 24px; display: flex; flex-direction: column; }
 
@@ -127,6 +128,30 @@
   .empty h3 { margin: 0; color: var(--text); font-family: var(--display); font-size: 22px; }
   .btn { padding: 14px 24px; border-radius: 999px; background: linear-gradient(135deg, var(--pink), var(--orange)); color: #fff; font-weight: 800; margin-top: 10px; box-shadow: 0 14px 30px -12px var(--pink); }
 
+  /* Duels */
+  .duel-head { text-align: center; margin: 6px 0 16px; }
+  .duel-head h2 { margin: 0 0 6px; font-family: var(--display); font-size: 24px; letter-spacing: -0.02em; }
+  .duel-head p { margin: 0; color: var(--muted); font-size: 14px; }
+  .duel { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .duel-card { display: flex; flex-direction: column; text-align: left; border-radius: 24px; overflow: hidden; background: #241628; border: 1px solid var(--stroke); box-shadow: 0 24px 40px -24px rgba(0,0,0,.8); transition: transform .18s, box-shadow .2s, border-color .2s; }
+  .duel-card:hover { transform: translateY(-4px); border-color: rgba(255,111,168,.6); box-shadow: 0 24px 40px -18px rgba(255,111,168,.45); }
+  .duel-card:active { transform: scale(.97); }
+  .duel-card.win { border-color: var(--yes); box-shadow: 0 0 0 3px rgba(52,227,160,.35); }
+  .duel-card.lose { opacity: .35; transform: scale(.96); }
+  .duel-card .hero { height: 130px; min-height: 0; }
+  .duel-card .hero .emoji { font-size: 60px; }
+  .duel-card .db { padding: 0 14px 16px; margin-top: -18px; position: relative; z-index: 1; }
+  .duel-card h3 { overflow-wrap: anywhere; margin: 0 0 6px; font-family: var(--display); font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .duel-card .pr { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .duel-card ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.3; color: #ffe9f0; }
+  .duel-card li::before { content: "✓ "; color: var(--yes); font-weight: 900; }
+  .vs { position: absolute; left: 50%; top: 105px; transform: translate(-50%, -50%); z-index: 2; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--pink), var(--orange)); box-shadow: 0 10px 24px -8px var(--pink), 0 0 0 4px var(--bg); pointer-events: none; }
+  .duel-foot { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  .ghost { padding: 11px 18px; border-radius: 999px; background: var(--glass); border: 1px solid var(--stroke); font-weight: 700; font-size: 14px; color: var(--muted); }
+  .ghost:hover { color: var(--text); background: var(--glass-strong); }
+  .duel-left { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+  .tie-hint { display: block; width: 100%; text-align: center; padding: 12px; margin-bottom: 12px; border-radius: 16px; background: rgba(255,201,60,.12); border: 1px solid rgba(255,201,60,.3); color: var(--super); font-weight: 700; font-size: 14px; }
+
   /* Ranking */
   .rank-head { gap: 10px; display: flex; justify-content: space-between; align-items: center; margin: 6px 2px 16px; }
   .rank-head h2 { white-space: nowrap; margin: 0; font-family: var(--display); font-size: 21px; letter-spacing: -0.02em; }
@@ -172,6 +197,7 @@
 <nav id="tabs" class="hidden">
   <span class="slider"></span>
   <button data-tab="swipe" class="active">Свайпы</button>
+  <button data-tab="duel">Дуэли</button>
   <button data-tab="rank">Рейтинг</button>
 </nav>
 
@@ -207,11 +233,17 @@
     </div>
   </section>
 
+  <section id="duelScreen" class="hidden">
+    <div class="duel-head"><h2>Что лучше?</h2><p id="duelSub">Выбери один из двух вариантов</p></div>
+    <div id="duelBody"><div class="loading">Ищу ничьи…</div></div>
+  </section>
+
   <section id="rankScreen" class="hidden">
     <div class="rank-head"><h2>Общий рейтинг</h2><span id="rankStat" class="hidden" title="Совпадений"></span></div>
+    <button id="tieHint" class="tie-hint hidden" data-goto="duel"></button>
     <div id="podium" class="podium hidden"></div>
     <div id="rankList"><div class="loading">Считаю…</div></div>
-    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим</div>
+    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим<br>При равных баллах выше тот, кто чаще побеждал в дуэлях</div>
   </section>
 </main>
 
@@ -258,7 +290,7 @@ function lines(text) { return String(text || "").split(/\n+/).map(s => s.trim())
 /* ---------- navigation ---------- */
 function showWho() {
   $("whoScreen").classList.remove("hidden");
-  for (const id of ["swipeScreen", "rankScreen", "tabs", "whoChip"]) $(id).classList.add("hidden");
+  for (const id of ["swipeScreen", "duelScreen", "rankScreen", "tabs", "whoChip"]) $(id).classList.add("hidden");
 }
 function choose(person) {
   me = person; localStorage.setItem("who", person);
@@ -269,16 +301,17 @@ function choose(person) {
   history = []; $("undoBtn").disabled = true;
   tab("swipe"); loadDeck();
 }
+const TABS = ["swipe", "duel", "rank"];
 function tab(name) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-  $("tabs").classList.toggle("rank", name === "rank");
-  $("swipeScreen").classList.toggle("hidden", name !== "swipe");
-  $("rankScreen").classList.toggle("hidden", name !== "rank");
+  $("tabs").dataset.i = TABS.indexOf(name);
+  for (const t of TABS) $(t + "Screen").classList.toggle("hidden", t !== name);
   if (name === "rank") loadRanking();
+  if (name === "duel") loadDuel();
 }
 document.querySelectorAll(".who-buttons button").forEach(b => b.onclick = () => choose(b.dataset.person));
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
-document.querySelector("[data-goto=rank]").onclick = () => tab("rank");
+document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => tab(b.dataset.goto));
 $("whoChip").onclick = showWho;
 
 /* ---------- data ---------- */
@@ -436,7 +469,10 @@ async function loadRanking() {
   const { data, error } = await sb.from("date_ranking").select("*");
   list.innerHTML = ""; podium.innerHTML = "";
   if (error) { podium.classList.add("hidden"); list.append(el("div", "empty", "Не получилось загрузить: " + error.message)); return; }
-  data.sort((x, y) => (y.is_match === true) - (x.is_match === true) || y.score - x.score || x.title.localeCompare(y.title, "ru"));
+  data.sort(rankOrder);
+  const pending = await openDuels(data);
+  $("tieHint").textContent = pending.length ? `⚔ Есть ничьи: ${pending.length} ${plural(pending.length, ["пара ждёт", "пары ждут", "пар ждут"])} дуэли` : "";
+  $("tieHint").classList.toggle("hidden", !pending.length);
   if (!data.length) { podium.classList.add("hidden"); list.append(el("div", "empty", "Пока нет ни одного варианта")); return; }
 
   const matches = data.filter(r => r.is_match).length;
@@ -473,6 +509,91 @@ async function loadRanking() {
     row.append(el("div", "score " + (r.score > 0 ? "pos" : r.score < 0 ? "neg" : ""), scoreText(r.score)));
     list.append(row);
   });
+}
+
+/* ---------- duels: break ties between equally rated options ---------- */
+function rankOrder(x, y) {
+  return (y.is_match === true) - (x.is_match === true) || y.score - x.score
+    || (y.duel_net || 0) - (x.duel_net || 0) || x.title.localeCompare(y.title, "ru");
+}
+function plural(n, [one, few, many]) {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+}
+const pairKey = (x, y) => (x < y ? x + "|" + y : y + "|" + x);
+
+// Pairs of liked options with the same score that the current person has not compared yet.
+async function openDuels(rows) {
+  const { data, error } = await sb.from("date_duels").select("a, b").eq("person", me);
+  if (error) { toast("Не получилось загрузить дуэли: " + error.message); return []; }
+  const done = new Set(data.map(d => pairKey(d.a, d.b)));
+  const groups = new Map();
+  for (const r of rows) {
+    if (r.score <= 0) continue;
+    const k = `${r.is_match}|${r.score}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const pairs = [];
+  for (const g of groups.values())
+    for (let i = 0; i < g.length; i++)
+      for (let j = i + 1; j < g.length; j++)
+        if (!done.has(pairKey(g[i].id, g[j].id))) pairs.push([g[i], g[j]]);
+  return pairs;
+}
+
+let duelBusy = false;
+async function loadDuel() {
+  const body = $("duelBody");
+  const { data, error } = await sb.from("date_ranking").select("*");
+  if (error) { body.innerHTML = ""; body.append(el("div", "empty", "Не получилось загрузить: " + error.message)); return; }
+  data.sort(rankOrder);
+  const pairs = await openDuels(data);
+  body.innerHTML = "";
+  if (!pairs.length) {
+    $("duelSub").textContent = "Выбери один из двух вариантов";
+    const e = el("div", "empty");
+    e.append(el("div", "big", "🏆"), el("h3", null, "Ничьих нет"),
+      el("div", null, "Все варианты с одинаковым баллом ты уже сравнил(а). Новые пары появятся, когда изменится рейтинг."));
+    const b = el("button", "btn", "Открыть рейтинг"); b.onclick = () => tab("rank"); e.append(b);
+    body.append(e); return;
+  }
+  // Start with the closest pair: options whose duel results are most even.
+  pairs.sort((p, q) => Math.abs((p[0].duel_net || 0) - (p[1].duel_net || 0)) - Math.abs((q[0].duel_net || 0) - (q[1].duel_net || 0)) || Math.random() - .5);
+  const [x, y] = Math.random() < .5 ? pairs[0] : [pairs[0][1], pairs[0][0]];
+  $("duelSub").textContent = `Оба варианта набрали ${scoreText(x.score)}${x.is_match ? " и понравились вам обоим" : ""}`;
+
+  const duel = el("div", "duel");
+  const cards = [x, y].map(item => {
+    const c = el("button", "duel-card");
+    const hero = el("div", "hero"); setPhoto(hero, item, true); c.append(hero);
+    const db = el("div", "db"); db.append(el("h3", null, item.title));
+    if (item.price) db.append(el("div", "pr", item.price));
+    const full = activities.find(a => a.id === item.id);
+    const pros = lines(full && full.pros).slice(0, 3);
+    if (pros.length) { const ul = el("ul"); pros.forEach(t => ul.append(el("li", null, t))); db.append(ul); }
+    c.append(db);
+    c.onclick = () => pickDuel(x, y, item.id, cards, c);
+    return c;
+  });
+  duel.append(cards[0], el("div", "vs", "VS"), cards[1]);
+  body.append(duel);
+  const foot = el("div", "duel-foot");
+  const same = el("button", "ghost", "Одинаково"); same.onclick = () => pickDuel(x, y, null, cards, null);
+  foot.append(same); body.append(foot);
+  body.append(el("div", "duel-left", `Осталось пар: ${pairs.length}`));
+}
+
+async function pickDuel(x, y, winner, cards, chosen) {
+  if (duelBusy) return;
+  duelBusy = true;
+  cards.forEach(c => c.classList.add(c === chosen ? "win" : chosen ? "lose" : "lose"));
+  const [a, b] = x.id < y.id ? [x.id, y.id] : [y.id, x.id];
+  const { error } = await sb.from("date_duels").upsert({ person: me, a, b, winner, updated_at: new Date().toISOString() });
+  if (error) toast("Не сохранилось: " + error.message);
+  await new Promise(r => setTimeout(r, 350));
+  duelBusy = false;
+  loadDuel();
 }
 
 if (me && PEOPLE[me]) choose(me); else showWho();
