@@ -48,12 +48,13 @@
   .who-chip .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; background: linear-gradient(135deg, var(--violet), var(--pink)); }
   .who-chip small { color: var(--muted); font-weight: 500; }
 
-  nav { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 4px; margin: 12px auto 0; background: var(--glass); border: 1px solid var(--stroke); border-radius: 999px; width: min(340px, 92vw); backdrop-filter: blur(12px); }
-  nav button { position: relative; z-index: 1; padding: 9px 0; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--muted); transition: color .25s; }
+  nav { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; margin: 12px auto 0; background: var(--glass); border: 1px solid var(--stroke); border-radius: 999px; width: min(400px, 94vw); backdrop-filter: blur(12px); }
+  nav button { position: relative; z-index: 1; padding: 9px 0; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--muted); transition: color .25s; }
   nav button.active { color: #2a1020; }
-  nav .slider { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px; background: linear-gradient(135deg, #fff, #ffe3ec); box-shadow: 0 4px 14px -4px rgba(255,111,168,.6); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+  nav .slider { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; background: linear-gradient(135deg, #fff, #ffe3ec); box-shadow: 0 4px 14px -4px rgba(255,111,168,.6); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
   nav[data-i="1"] .slider { transform: translateX(100%); }
   nav[data-i="2"] .slider { transform: translateX(200%); }
+  nav[data-i="3"] .slider { transform: translateX(300%); }
 
   main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 16px 24px; display: flex; flex-direction: column; }
 
@@ -185,6 +186,59 @@
 
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--no); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 10; max-width: 90vw; box-shadow: 0 14px 30px -10px rgba(0,0,0,.6); }
   .loading { flex: 1; display: grid; place-items: center; color: var(--muted); font-weight: 600; }
+
+  /* Kind / area labels and filters */
+  .tagline { font-size: 12px; font-weight: 800; color: var(--pink); letter-spacing: .02em; margin: 0 0 6px; }
+  .seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button { flex-shrink: 0; padding: 7px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--stroke); font-size: 13px; font-weight: 700; color: var(--muted); }
+  .seg button.on { background: #fff; color: #2a1020; border-color: #fff; }
+  .row .meta, .duel-card .meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Plan */
+  body.plan-mode main { padding-bottom: 240px; }
+  .plan-hint { margin: -6px 2px 14px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .day { border-radius: 22px; background: var(--glass); border: 1px solid var(--stroke); padding: 12px; margin-bottom: 12px; backdrop-filter: blur(12px); }
+  .day.off { opacity: .5; }
+  .day-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 2px 4px 2px; }
+  .day-h b { font-family: var(--display); font-size: 16px; letter-spacing: -0.01em; }
+  .day-h span { font-size: 12px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .day .note { font-size: 13px; color: var(--muted); padding: 6px 4px 2px; }
+  .slot { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px; border-radius: 16px; border: 1.5px dashed rgba(255,255,255,.16); margin-top: 8px; transition: border-color .15s, background .15s, transform .15s; cursor: pointer; }
+  .slot .sl { width: 70px; flex-shrink: 0; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); text-align: center; }
+  .slot .sl i { display: block; font-style: normal; font-size: 18px; margin-bottom: 2px; }
+  .slot .empty-s { color: rgba(255,240,235,.35); font-size: 13px; }
+  .slot.filled { border-style: solid; border-color: var(--stroke); background: rgba(255,255,255,.04); }
+  .slot.can { border-color: rgba(255,111,168,.75); background: rgba(255,111,168,.08); }
+  .slot.over { border-color: var(--yes); background: rgba(52,227,160,.14); transform: scale(1.015); }
+  .placed { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  .placed .thumb { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; }
+  .placed .t { font-weight: 700; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .placed .a { font-size: 11.5px; color: var(--muted); }
+  .placed .a.far { color: var(--super); }
+  .slot.sel, .titem.sel { outline: 2px solid var(--super); outline-offset: 2px; }
+  .handle { touch-action: none; cursor: grab; padding: 8px 4px; color: var(--muted); font-size: 18px; line-height: 1; flex-shrink: 0; }
+  .x { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.08); color: var(--muted); font-size: 13px; flex-shrink: 0; }
+  .x:hover { color: var(--text); background: rgba(255,85,119,.25); }
+
+  .tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: rgba(26,15,31,.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--stroke); box-shadow: 0 -20px 40px -20px rgba(0,0,0,.7); }
+  .tray .seg, .tray-list { max-width: 560px; margin-left: auto; margin-right: auto; padding: 0 14px; }
+  .tray .seg { margin-bottom: 8px; }
+  .tray-list { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .tray-list::-webkit-scrollbar { display: none; }
+  .tray.pulse { animation: tp .7s; }
+  @keyframes tp { 40% { box-shadow: 0 -16px 50px -6px var(--pink); } }
+  .titem { touch-action: pan-x; flex-shrink: 0; width: 132px; padding: 10px; border-radius: 18px; background: #241628; border: 1px solid var(--stroke); text-align: left; user-select: none; -webkit-user-select: none; cursor: grab; position: relative; }
+  .titem .thumb { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; margin-bottom: 6px; }
+  .titem .t { font-size: 12.5px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
+  .titem .m { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 4px; }
+  .titem .m b { color: var(--yes); }
+  .titem .n { position: absolute; top: 9px; right: 10px; font-family: var(--display); font-size: 12px; color: var(--muted); }
+  .titem.used { opacity: .5; }
+  .titem.neg { opacity: .35; }
+  .tray-empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
+  .drag-ghost { position: fixed; z-index: 20; pointer-events: none; padding: 9px 13px; border-radius: 14px; background: #fff; color: #2a1020; font-weight: 800; font-size: 13px; box-shadow: 0 14px 30px -8px rgba(0,0,0,.6); transform: translate(-50%, -130%); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.dragging, body.dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 </style>
 </head>
 <body>
@@ -199,11 +253,12 @@
   <button data-tab="swipe" class="active">Свайпы</button>
   <button data-tab="duel">Дуэли</button>
   <button data-tab="rank">Рейтинг</button>
+  <button data-tab="plan">План</button>
 </nav>
 
 <main>
   <section id="whoScreen" class="who">
-    <div class="kicker">Выбираем досуг вдвоём</div>
+    <div class="kicker">Калининград · 8–13 января</div>
     <h1>Кто сейчас<br><em>свайпает?</em></h1>
     <p>Так ваши ответы не смешаются</p>
     <div class="who-buttons">
@@ -240,12 +295,24 @@
 
   <section id="rankScreen" class="hidden">
     <div class="rank-head"><h2>Общий рейтинг</h2><span id="rankStat" class="hidden" title="Совпадений"></span></div>
+    <div class="seg" id="rankFilter"></div>
     <button id="tieHint" class="tie-hint hidden" data-goto="duel"></button>
     <div id="podium" class="podium hidden"></div>
     <div id="rankList"><div class="loading">Считаю…</div></div>
-    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим<br>При равных баллах порядок решают ваши ответы в дуэлях</div>
+    <div class="legend">★ очень хочу = +2 · ♥ хочу = +1 · ✕ нет = −1 · не смотрел = 0<br>Сверху — совпадения: то, что понравилось обоим<br>При равных баллах порядок решают ваши ответы в дуэлях — они сравнивают варианты только одного типа</div>
+  </section>
+
+  <section id="planScreen" class="hidden">
+    <div class="rank-head"><h2>План поездки</h2><span id="planStat"></span></div>
+    <p class="plan-hint">Перетащи вариант из рейтинга внизу в нужный слот. Можно и без перетаскивания: нажми на вариант, потом на слот. План общий для вас двоих.</p>
+    <div id="planDays"><div class="loading">Загружаю план…</div></div>
   </section>
 </main>
+
+<div id="tray" class="tray hidden">
+  <div class="seg" id="trayFilter"></div>
+  <div class="tray-list" id="trayList"></div>
+</div>
 
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -257,6 +324,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const PEOPLE = { yura: "Юра", lena: "Лена" };
 const FACE = { yura: "🧔", lena: "👩" };
 const VERDICT = { yes: "♥ хочу", no: "✕ нет", super: "★ очень" };
+const KIND = { breakfast: "☕ Завтрак", meal: "🍽 Обед / ужин", activity: "✨ Активность" };
+const KIND_FILTER = { all: "Все", breakfast: "☕ Завтраки", meal: "🍽 Обеды и ужины", activity: "✨ Активности" };
+const metaText = (r) => [KIND[r.kind], r.area].filter(Boolean).join(" · ");
 const GRADIENTS = [
   ["#ff6fa8", "#ff9a5a"], ["#7b5cff", "#ff6fa8"], ["#22c1c3", "#5b7cff"], ["#ff9a5a", "#ffcf5a"],
   ["#5b7cff", "#9b6bff"], ["#34d399", "#22c1c3"], ["#ff5577", "#9b6bff"], ["#f472b6", "#fbbf24"],
@@ -290,7 +360,8 @@ function lines(text) { return String(text || "").split(/\n+/).map(s => s.trim())
 /* ---------- navigation ---------- */
 function showWho() {
   $("whoScreen").classList.remove("hidden");
-  for (const id of ["swipeScreen", "duelScreen", "rankScreen", "tabs", "whoChip"]) $(id).classList.add("hidden");
+  for (const id of ["swipeScreen", "duelScreen", "rankScreen", "planScreen", "tabs", "whoChip", "tray"]) $(id).classList.add("hidden");
+  document.body.classList.remove("plan-mode");
 }
 function choose(person) {
   me = person; localStorage.setItem("who", person);
@@ -301,13 +372,17 @@ function choose(person) {
   history = []; $("undoBtn").disabled = true;
   tab("swipe"); loadDeck();
 }
-const TABS = ["swipe", "duel", "rank"];
+const TABS = ["swipe", "duel", "rank", "plan"];
 function tab(name) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   $("tabs").dataset.i = TABS.indexOf(name);
   for (const t of TABS) $(t + "Screen").classList.toggle("hidden", t !== name);
   if (name === "rank") loadRanking();
   if (name === "duel") loadDuel();
+  document.body.classList.toggle("plan-mode", name === "plan");
+  $("tray").classList.toggle("hidden", name !== "plan");
+  if (name !== "plan") clearSelection();
+  if (name === "plan") loadPlan();
 }
 document.querySelectorAll(".who-buttons button").forEach(b => b.onclick = () => choose(b.dataset.person));
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -353,6 +428,7 @@ function buildCard(a) {
   hero.append(chips); c.append(hero);
   for (const k of ["yes", "no", "super"]) c.append(el("div", "stamp " + k, { yes: "ХОЧУ", no: "НЕТ", super: "ОЧЕНЬ!" }[k]));
   const body = el("div", "body");
+  if (metaText(a)) body.append(el("div", "tagline", metaText(a)));
   body.append(el("h2", null, a.title));
   if (a.description) body.append(el("p", "desc", a.description));
   const pc = el("div", "pc");
@@ -464,14 +540,32 @@ function titleNode(r) {
 function scoreText(s) { return (s > 0 ? "+" : "") + s; }
 function voteChip(who, v) { return el("span", "vote" + (v ? " " + v : ""), `${PEOPLE[who]}: ${v ? VERDICT[v] : "—"}`); }
 
+function renderSeg(box, current, onPick) {
+  box.innerHTML = "";
+  for (const [k, label] of Object.entries(KIND_FILTER)) {
+    const b = el("button", k === current ? "on" : "", label);
+    b.onclick = () => onPick(k);
+    box.append(b);
+  }
+}
+
+// All options in final order: score, then duels.
+async function fetchRanked() {
+  const { data, error } = await sb.from("date_ranking").select("*");
+  if (error) return { error };
+  const duels = await fetchDuels();
+  return { rows: orderWithDuels(data, duels), duels };
+}
+
+let rankKind = "all";
 async function loadRanking() {
   const list = $("rankList"), podium = $("podium");
-  const { data, error } = await sb.from("date_ranking").select("*");
+  renderSeg($("rankFilter"), rankKind, k => { rankKind = k; loadRanking(); });
+  const { rows, duels, error } = await fetchRanked();
   list.innerHTML = ""; podium.innerHTML = "";
   if (error) { podium.classList.add("hidden"); list.append(el("div", "empty", "Не получилось загрузить: " + error.message)); return; }
-  const duels = await fetchDuels();
-  data.splice(0, data.length, ...orderWithDuels(data, duels));
-  const next = nextDuel(data, duels.filter(d => d.person === me));
+  const next = nextDuel(rows, duels.filter(d => d.person === me));
+  const data = rankKind === "all" ? rows : rows.filter(r => r.kind === rankKind);
   $("tieHint").textContent = next ? `⚔ Есть ничьи — ещё ≈${next.remaining} ${plural(next.remaining, ["вопрос", "вопроса", "вопросов"])}, чтобы расставить их по местам` : "";
   $("tieHint").classList.toggle("hidden", !next);
   if (!data.length) { podium.classList.add("hidden"); list.append(el("div", "empty", "Пока нет ни одного варианта")); return; }
@@ -505,6 +599,7 @@ async function loadRanking() {
     const t = el("div", "t"); t.append(titleNode(r));
     if (r.is_match) t.append(el("span", "badge", "MATCH"));
     info.append(t);
+    if (metaText(r)) info.append(el("div", "meta", metaText(r)));
     const v = el("div", "votes"); v.append(voteChip("yura", r.yura), voteChip("lena", r.lena));
     info.append(v); row.append(info);
     row.append(el("div", "score " + (r.score > 0 ? "pos" : r.score < 0 ? "neg" : ""), scoreText(r.score)));
@@ -530,13 +625,14 @@ async function fetchDuels() {
   return data;
 }
 
-// Tie groups (liked options with equal match flag and score), highest first.
+// Tie groups: liked options of the same kind with equal match flag and score, highest first.
+// A breakfast is never compared with an activity.
 function tieGroups(rows) {
   const groups = [];
   for (const r of [...rows].sort(baseOrder)) {
     if (r.score <= 0) continue;
-    const last = groups[groups.length - 1];
-    if (last && last[0].score === r.score && last[0].is_match === r.is_match) last.push(r); else groups.push([r]);
+    const g = groups.find(g => g[0].kind === r.kind && g[0].score === r.score && g[0].is_match === r.is_match);
+    if (g) g.push(r); else groups.push([r]);
   }
   return groups.filter(g => g.length > 1);
 }
@@ -642,13 +738,14 @@ async function loadDuel() {
     body.append(e); return;
   }
   const [x, y] = Math.random() < .5 ? next.pair : [next.pair[1], next.pair[0]];
-  $("duelSub").textContent = `Оба варианта набрали ${scoreText(x.score)}${x.is_match ? " и понравились вам обоим" : ""}`;
+  $("duelSub").textContent = `${KIND_FILTER[x.kind] || "Варианты"}: оба набрали ${scoreText(x.score)}${x.is_match ? " и понравились вам обоим" : ""}`;
 
   const duel = el("div", "duel");
   const cards = [x, y].map(item => {
     const c = el("button", "duel-card");
     const hero = el("div", "hero"); setPhoto(hero, item, true); c.append(hero);
     const db = el("div", "db"); db.append(el("h3", null, item.title));
+    if (item.area) db.append(el("div", "meta", item.area));
     if (item.price) db.append(el("div", "pr", item.price));
     const full = activities.find(a => a.id === item.id);
     const pros = lines(full && full.pros).slice(0, 3);
@@ -675,6 +772,224 @@ async function pickDuel(x, y, winner, cards, chosen) {
   await new Promise(r => setTimeout(r, 350));
   duelBusy = false;
   loadDuel();
+}
+
+/* ---------- plan: drag options from the ranking into day slots ---------- */
+const SLOTS = {
+  breakfast: { icon: "☕", label: "Завтрак", kind: "breakfast" },
+  act1: { icon: "✨", label: "Занятие", kind: "activity" },
+  lunch: { icon: "🍽", label: "Обед", kind: "meal" },
+  act2: { icon: "✨", label: "Занятие", kind: "activity" },
+  dinner: { icon: "🍷", label: "Ужин", kind: "meal" },
+};
+const FULL_DAY = ["breakfast", "act1", "lunch", "act2", "dinner"];
+const DAYS = [
+  { day: "2027-01-08", title: "Пт, 8 января", base: "Калининград", slots: ["dinner"], note: "Прилёт — только ужин" },
+  { day: "2027-01-09", title: "Сб, 9 января", base: "Калининград", slots: FULL_DAY },
+  { day: "2027-01-10", title: "Вс, 10 января", base: "Янтарный", slots: FULL_DAY },
+  { day: "2027-01-11", title: "Пн, 11 января", base: "Янтарный", slots: FULL_DAY },
+  { day: "2027-01-12", title: "Вт, 12 января", base: "Янтарный", slots: FULL_DAY },
+  { day: "2027-01-13", title: "Ср, 13 января", base: "Отъезд", slots: [], note: "День отъезда — без планов" },
+];
+const TOTAL_SLOTS = DAYS.reduce((n, d) => n + d.slots.length, 0);
+const slotKey = (day, slot) => day + "|" + slot;
+
+let planRows = [];             // ranked options
+let plan = new Map();          // "day|slot" -> activity_id
+let trayKind = "all";
+let selected = null;           // { id, from: {day, slot} | null }
+let drag = null;
+let suppressClick = false;
+
+const byId = (id) => planRows.find(r => r.id === id);
+const fits = (id, slot) => { const r = byId(id); return !!r && r.kind === SLOTS[slot].kind; };
+
+async function loadPlan() {
+  const [ranked, p] = await Promise.all([fetchRanked(), sb.from("date_plan").select("day, slot, activity_id")]);
+  if (ranked.error || p.error) { $("planDays").innerHTML = ""; $("planDays").append(el("div", "empty", "Не получилось загрузить: " + (ranked.error || p.error).message)); return; }
+  planRows = ranked.rows;
+  plan = new Map(p.data.map(r => [slotKey(r.day, r.slot), r.activity_id]));
+  renderPlan(); renderTray();
+}
+
+function renderPlan() {
+  const box = $("planDays"); box.innerHTML = "";
+  $("planStat").textContent = `${plan.size} / ${TOTAL_SLOTS}`;
+  for (const d of DAYS) {
+    const card = el("div", "day" + (d.slots.length ? "" : " off"));
+    const h = el("div", "day-h"); h.append(el("b", null, d.title), el("span", null, d.base)); card.append(h);
+    if (d.note) card.append(el("div", "note", d.note));
+    for (const slot of d.slots) {
+      const s = el("div", "slot");
+      s.dataset.day = d.day; s.dataset.slot = slot;
+      const lab = el("div", "sl"); lab.append(el("i", null, SLOTS[slot].icon), SLOTS[slot].label); s.append(lab);
+      const id = plan.get(slotKey(d.day, slot)), r = id && byId(id);
+      if (r) {
+        s.classList.add("filled");
+        const pl = el("div", "placed");
+        const th = el("div", "thumb"); setPhoto(th, r); pl.append(th);
+        const info = el("div"); info.style.minWidth = "0";
+        info.append(el("div", "t", r.title));
+        const far = r.area && r.area !== d.base;
+        info.append(el("div", "a" + (far ? " far" : ""), (far ? "↪ " : "") + (r.area || "")));
+        pl.append(info); s.append(pl);
+        const handle = el("div", "handle", "⠿"); handle.title = "Перетащить";
+        handle.addEventListener("pointerdown", e => startPress(e, id, { day: d.day, slot }, handle));
+        const x = el("button", "x", "✕"); x.title = "Убрать"; x.setAttribute("aria-label", "Убрать");
+        x.onclick = (e) => { e.stopPropagation(); clearSlot(d.day, slot); };
+        s.append(handle, x);
+      } else s.append(el("div", "empty-s", "Перетащи сюда"));
+      s.onclick = () => onSlotTap(d.day, slot);
+      card.append(s);
+    }
+    box.append(card);
+  }
+  markTargets();
+}
+
+function renderTray() {
+  renderSeg($("trayFilter"), trayKind, k => { trayKind = k; renderTray(); });
+  const list = $("trayList"); list.innerHTML = "";
+  const used = new Map();
+  for (const [k, id] of plan) {
+    const day = DAYS.find(d => d.day === k.split("|")[0]);
+    used.set(id, day ? day.title.split(", ")[1] : "");
+  }
+  const rank = {};
+  const rows = planRows.filter(r => trayKind === "all" || r.kind === trayKind);
+  if (!rows.length) { list.append(el("div", "tray-empty", "Пока пусто — сначала посвайпайте варианты")); return; }
+  for (const r of rows) {
+    rank[r.kind] = (rank[r.kind] || 0) + 1;
+    const t = el("div", "titem" + (used.has(r.id) ? " used" : "") + (r.score < 0 ? " neg" : "") + (selected && !selected.from && selected.id === r.id ? " sel" : ""));
+    t.append(el("span", "n", "#" + rank[r.kind]));
+    const th = el("div", "thumb"); setPhoto(th, r); t.append(th);
+    t.append(el("div", "t", r.title));
+    const m = el("div", "m");
+    m.append(el("span", null, used.has(r.id) ? "✓ " + used.get(r.id) : (r.area || "")));
+    m.append(el("b", null, scoreText(r.score)));
+    t.append(m);
+    t.title = metaText(r);
+    t.addEventListener("pointerdown", e => startPress(e, r.id, null, t));
+    t.addEventListener("click", () => { if (suppressClick) return; select(r.id, null); });
+    list.append(t);
+  }
+}
+
+function markTargets() {
+  document.querySelectorAll("#planDays .slot").forEach(s => {
+    const k = slotKey(s.dataset.day, s.dataset.slot);
+    s.classList.toggle("can", !!selected && fits(selected.id, s.dataset.slot) && !(selected.from && slotKey(selected.from.day, selected.from.slot) === k));
+    s.classList.toggle("sel", !!(selected && selected.from && slotKey(selected.from.day, selected.from.slot) === k));
+  });
+}
+function select(id, from) {
+  const same = selected && selected.id === id && JSON.stringify(selected.from) === JSON.stringify(from);
+  selected = same ? null : { id, from };
+  markTargets(); renderTray();
+}
+function clearSelection() { selected = null; if ($("planDays")) markTargets(); }
+
+function onSlotTap(day, slot) {
+  if (suppressClick) return;
+  const id = plan.get(slotKey(day, slot));
+  if (selected) {
+    if (selected.from && slotKey(selected.from.day, selected.from.slot) === slotKey(day, slot)) { clearSelection(); renderTray(); return; }
+    if (fits(selected.id, slot)) { const s = selected; selected = null; place(s.id, day, slot, s.from); return; }
+    toast(`Сюда подходит: ${KIND[SLOTS[slot].kind]}`); return;
+  }
+  if (id) { select(id, { day, slot }); return; }
+  // Empty slot and nothing chosen: show matching options in the tray.
+  trayKind = SLOTS[slot].kind; renderTray();
+  $("trayList").scrollLeft = 0;
+  const tray = $("tray"); tray.classList.remove("pulse"); void tray.offsetWidth; tray.classList.add("pulse");
+}
+
+async function place(id, day, slot, from) {
+  const key = slotKey(day, slot), prev = plan.get(key);
+  const now = new Date().toISOString();
+  const ops = [sb.from("date_plan").upsert({ day, slot, activity_id: id, updated_at: now })];
+  plan.set(key, id);
+  if (from) {
+    const fk = slotKey(from.day, from.slot);
+    if (prev && prev !== id && fits(prev, from.slot)) {   // swap
+      plan.set(fk, prev);
+      ops.push(sb.from("date_plan").upsert({ day: from.day, slot: from.slot, activity_id: prev, updated_at: now }));
+    } else {
+      plan.delete(fk);
+      ops.push(sb.from("date_plan").delete().eq("day", from.day).eq("slot", from.slot));
+    }
+  }
+  renderPlan(); renderTray();
+  const res = await Promise.all(ops);
+  const err = res.find(r => r.error);
+  if (err) { toast("Не сохранилось: " + err.error.message); loadPlan(); }
+}
+
+async function clearSlot(day, slot) {
+  plan.delete(slotKey(day, slot)); clearSelection(); renderPlan(); renderTray();
+  const { error } = await sb.from("date_plan").delete().eq("day", day).eq("slot", slot);
+  if (error) { toast("Не сохранилось: " + error.message); loadPlan(); }
+}
+
+// Pointer drag: from a tray card (vertical move starts it; horizontal pans the tray)
+// or from the ⠿ handle of a placed option.
+function startPress(e, id, from, node) {
+  if (e.button > 0) return;
+  drag = { id, from, node, pid: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, active: false, ghost: null, over: null, raf: 0 };
+  try { node.setPointerCapture(e.pointerId); } catch {}
+  node.addEventListener("pointermove", onDragMove);
+  node.addEventListener("pointerup", onDragEnd);
+  node.addEventListener("pointercancel", onDragEnd);
+  if (from) e.preventDefault();
+}
+function onDragMove(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  const dx = drag.x - drag.sx, dy = drag.y - drag.sy;
+  if (!drag.active) {
+    if (Math.hypot(dx, dy) < 8) return;
+    if (!drag.from && Math.abs(dx) > Math.abs(dy)) { endDrag(); return; }   // let the tray scroll
+    drag.active = true;
+    selected = { id: drag.id, from: drag.from }; markTargets();
+    drag.ghost = el("div", "drag-ghost", (byId(drag.id) || {}).title || "");
+    document.body.append(drag.ghost); document.body.classList.add("dragging");
+    autoScroll();
+  }
+  e.preventDefault();
+  drag.ghost.style.left = drag.x + "px"; drag.ghost.style.top = drag.y + "px";
+  const target = document.elementFromPoint(drag.x, drag.y);
+  const slot = target && target.closest("#planDays .slot");
+  const ok = slot && fits(drag.id, slot.dataset.slot) ? slot : null;
+  if (drag.over !== ok) { if (drag.over) drag.over.classList.remove("over"); if (ok) ok.classList.add("over"); drag.over = ok; }
+}
+function autoScroll() {
+  if (!drag || !drag.active) return;
+  const trayTop = $("tray").getBoundingClientRect().top;
+  if (drag.y < 90) window.scrollBy(0, -Math.ceil((90 - drag.y) / 6));
+  else if (drag.y > trayTop - 70 && drag.y < trayTop + 10) window.scrollBy(0, Math.ceil((drag.y - trayTop + 70) / 6));
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function onDragEnd(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const { active, over, id, from } = drag;
+  endDrag();
+  if (!active) return;
+  suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+  selected = null;
+  if (over) place(id, over.dataset.day, over.dataset.slot, from);
+  else { markTargets(); renderTray(); }
+}
+function endDrag() {
+  if (!drag) return;
+  const { node, ghost, over, raf } = drag;
+  node.removeEventListener("pointermove", onDragMove);
+  node.removeEventListener("pointerup", onDragEnd);
+  node.removeEventListener("pointercancel", onDragEnd);
+  cancelAnimationFrame(raf);
+  if (ghost) ghost.remove();
+  if (over) over.classList.remove("over");
+  document.body.classList.remove("dragging");
+  drag = null;
 }
 
 if (me && PEOPLE[me]) choose(me); else showWho();
