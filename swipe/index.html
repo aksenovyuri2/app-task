@@ -219,6 +219,7 @@
   .vs { position: absolute; z-index: 2; left: 50%; top: clamp(90px, 20vw, 190px); translate: -50% -50%; width: clamp(48px, 6vw, 64px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: clamp(14px, 1.6vw, 18px); background: var(--gold); box-shadow: 0 0 0 6px var(--paper); pointer-events: none; animation: pop .7s var(--ease-bounce) both .15s; }
   @keyframes pop { from { scale: 0; } }
   .duel-foot { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 24px; color: var(--forest-300); font-size: 14px; }
+  .duel-foot .row-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
   /* ---------- ranking ---------- */
   .tie { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; margin-bottom: 18px; padding: 14px 14px 14px 20px; border-radius: var(--r-lg); background: var(--lavender); text-align: left; font-weight: 500; transition: transform .4s var(--ease-bounce); }
@@ -247,6 +248,19 @@
   .vote.yes { background: var(--mint); color: var(--fern); }
   .vote.super { background: #fbefb5; color: #6b5300; }
   .vote.no { background: #fde8e9; color: #a3262b; }
+  button.vote { cursor: pointer; gap: 6px; box-shadow: inset 0 0 0 1.5px currentColor; transition: scale .4s var(--ease-bounce); }
+  button.vote:hover { scale: 1.05; }
+  button.vote::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; rotate: 45deg; translate: 0 -2px; transition: rotate .3s var(--ease), translate .3s var(--ease); }
+  button.vote[aria-expanded="true"]::after { rotate: 225deg; translate: 0 2px; }
+  .my-vote { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 6px; animation: rise-in .45s var(--ease-bounce) both; }
+  .pod > .vote { margin-top: 6px; max-width: 100%; height: auto; min-height: 24px; padding: 3px 8px; font-size: 12px; line-height: 1.15; text-align: left; }
+  .pod > .vote::after { display: none; }
+  .podium .my-vote { grid-column: 1 / -1; padding: 10px 12px; border-radius: 16px; background: #fff; }
+  .my-vote p { flex-basis: 100%; font-size: 13px; color: var(--forest-300); }
+  .my-vote button { height: 34px; padding: 0 14px; border-radius: 999px; background: var(--paper); font-size: 13.5px; font-weight: 500; transition: scale .4s var(--ease-bounce), background .25s var(--ease), color .25s var(--ease); }
+  .my-vote button:hover { scale: 1.05; }
+  .my-vote button[aria-pressed="true"] { background: var(--forest); color: #fff; }
+  .tray-cancel { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--lavender); color: var(--forest); font-size: 13px; font-weight: 600; animation: pop .45s var(--ease-bounce) both; }
   .score { font-size: 20px; font-weight: 600; letter-spacing: -.03em; min-width: 2.2ch; text-align: right; }
   .score.pos { color: var(--fern); } .score.neg { color: var(--red); } .score.zero { color: var(--forest-200); }
   .match-mark { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 999px; background: var(--slate); color: #fff; font-size: 11.5px; font-weight: 600; vertical-align: 2px; }
@@ -472,7 +486,7 @@
     <div class="plan-layout">
       <div class="days" id="planDays"></div>
       <aside class="tray" id="tray" aria-label="Места по рейтингу">
-        <div class="tray-h"><h3>Места</h3><span>по рейтингу</span></div>
+        <div class="tray-h"><h3>Места</h3><span id="trayHint">по рейтингу</span><button type="button" class="tray-cancel" id="trayCancel" hidden>Отменить выбор</button></div>
         <div class="seg" id="trayFilter" role="group" aria-label="Тип"></div>
         <div class="tray-list" id="trayList"></div>
       </aside>
@@ -509,6 +523,7 @@ let queue = [];
 let history = [];           // [{id, prev}]
 let busy = false;
 let current = null;
+let deckDirty = false;      // answers changed on another tab
 
 function safeUrl(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -636,7 +651,7 @@ function choose(person) {
   chip.append(el("span", "av" + (me === "lena" ? " lena" : ""), PEOPLE[me][0]), PEOPLE[me]);
   chip.setAttribute("aria-label", `${PEOPLE[me]}, сменить`);
   $("tabs").hidden = false; chip.hidden = false;
-  history = []; $("undoBtn").disabled = true;
+  history = []; $("undoBtn").disabled = true; duelHistory = []; deckDirty = false;
   current = null;
   tab("swipe");
   loadDeck();
@@ -654,7 +669,7 @@ function tab(name) {
     if (name === "rank") loadRanking();
     if (name === "duel") loadDuel();
     if (name === "plan") loadPlan();
-    if (name === "swipe") requestAnimationFrame(syncDeck);
+    if (name === "swipe") { if (deckDirty) { deckDirty = false; history = []; $("undoBtn").disabled = true; loadDeck(); } else requestAnimationFrame(syncDeck); }
     window.scrollTo({ top: 0 });
   };
   if (document.startViewTransition && !reduceMotion && $("whoScreen").hidden) document.startViewTransition(run);
@@ -695,7 +710,7 @@ function buildCard(a) {
   tags.append(a.price ? el("span", "tag", a.price) : el("span"));
   const link = safeUrl(a.url);
   if (link) {
-    const l = el("a", "tag", "Сайт"); l.href = link; l.target = "_blank"; l.rel = "noopener";
+    const l = el("a", "tag", /^https:\/\/yandex\.ru\/maps\//.test(link) ? "На карте" : "Сайт"); l.href = link; l.target = "_blank"; l.rel = "noopener";
     l.addEventListener("pointerdown", e => e.stopPropagation());
     tags.append(l);
   }
@@ -854,6 +869,7 @@ async function fetchRanked() {
 let rankKind = "all";
 async function loadRanking() {
   const list = $("rankList"), podium = $("podium");
+  openVote = null;
   renderSeg($("rankFilter"), rankKind, k => { rankKind = k; loadRanking(); });
   const { rows, duels, error } = await fetchRanked();
   list.replaceChildren(); podium.replaceChildren();
@@ -878,6 +894,7 @@ async function loadRanking() {
       p.append(media(r), el("span", "place", `${i + 1} место`));
       const t = el("span", "t"); t.append(titleNode(r)); p.append(t);
       p.append(el("span", "s", scoreText(r.score)));
+      p.append(myChip(r, box => podium.append(box), true));
       podium.append(p);
     }
   }
@@ -892,8 +909,48 @@ async function loadRanking() {
     if (whereText(r)) info.append(el("div", "m", whereText(r)));
     const v = el("div", "votes"); v.append(voteChip("yura", r.yura), voteChip("lena", r.lena)); info.append(v);
     row.append(info, el("span", "score " + (r.score > 0 ? "pos" : r.score < 0 ? "neg" : "zero"), scoreText(r.score)));
+    v.children[me === "yura" ? 0 : 1].replaceWith(myChip(r, box => row.append(box)));
     list.append(row);
   });
+}
+
+// Your own chip opens your answer. Tapping the answer you already gave removes it.
+let openVote = null;
+function closeVote() {
+  if (!openVote) return;
+  openVote.box.remove(); openVote.chip.setAttribute("aria-expanded", "false"); openVote = null;
+}
+const MY = { yes: "хочу", no: "нет", super: "очень хочу" };
+function myChip(r, mount, short) {
+  const mine = r[me];
+  const label = mine ? MY[mine] : (short ? "ответить" : "без ответа");
+  const b = el("button", "vote" + (mine ? " " + mine : ""), short ? label : "Ты: " + label);
+  b.type = "button"; b.setAttribute("aria-expanded", "false");
+  b.setAttribute("aria-label", `Твой ответ про «${shortName(r.title)}»: ${mine ? VERDICT[mine] : "нет ответа"}. Изменить`);
+  b.onclick = () => {
+    const was = openVote && openVote.chip === b;
+    closeVote();
+    if (was) return;
+    const box = el("div", "my-vote");
+    box.append(el("p", null, (mine ? "Нажми на свой ответ ещё раз, чтобы его отменить" : "Выбери ответ") + ` · ${shortName(r.title)}`));
+    for (const [k, label] of [["super", "Очень хочу"], ["yes", "Хочу"], ["no", "Нет"]]) {
+      const o = el("button", null, label); o.type = "button";
+      o.setAttribute("aria-pressed", String(mine === k));
+      o.onclick = async () => {
+        const next = mine === k ? null : k;
+        o.disabled = true;
+        if (await saveSwipe(r.id, next)) {
+          if (next) mySwipes.set(r.id, next); else mySwipes.delete(r.id);
+          deckDirty = true; openVote = null;
+          toast(next ? "Ответ изменён" : "Ответ отменён, место вернулось в свайпы");
+          loadRanking();
+        } else o.disabled = false;
+      };
+      box.append(o);
+    }
+    mount(box); openVote = { box, chip: b }; b.setAttribute("aria-expanded", "true");
+  };
+  return b;
 }
 
 /* ---------- duels: break ties between equally rated options ----------
@@ -1012,17 +1069,21 @@ function nextDuel(rows, myAnswers) {
 
 
 let duelBusy = false;
+let duelHistory = [];          // [{a, b, prev}] — prev is the earlier answer, or undefined
+let lastDuels = [];
 async function loadDuel() {
   const body = $("duelBody");
   const [{ data, error }, duels] = await Promise.all([sb.from("date_ranking").select("*"), fetchDuels(), loadActivities().catch(() => [])]);
   body.replaceChildren();
   if (error) { body.append(el("p", "empty", "Не получилось загрузить: " + error.message)); return; }
-  const next = nextDuel(data, duels.filter(d => d.person === me));
+  lastDuels = duels.filter(d => d.person === me);
+  const next = nextDuel(data, lastDuels);
   if (!next) {
     $("duelSub").textContent = "Здесь появятся пары мест с одинаковым баллом.";
     const e = el("div", "empty");
     e.append(el("h2", null, "Ничьих нет"), el("p", null, "Все места с одинаковым баллом уже стоят по местам. Новые вопросы появятся, когда изменится рейтинг."));
     const b = el("button", "btn", "Открыть рейтинг"); b.type = "button"; b.onclick = () => tab("rank"); e.append(b);
+    if (duelHistory.length) e.append(undoDuelBtn());
     body.append(e); return;
   }
   const [x, y] = Math.random() < .5 ? next.pair : [next.pair[1], next.pair[0]];
@@ -1048,7 +1109,9 @@ async function loadDuel() {
   const foot = el("div", "duel-foot");
   const same = el("button", "btn small light", "Одинаково"); same.type = "button";
   same.onclick = () => pickDuel(x, y, null, cards, null);
-  foot.append(same, el("span", null, `Осталось примерно ${next.remaining} ${plural(next.remaining, ["вопрос", "вопроса", "вопросов"])}`));
+  const btns = el("div", "row-btns"); btns.append(same);
+  if (duelHistory.length) btns.append(undoDuelBtn());
+  foot.append(btns, el("span", null, `Осталось примерно ${next.remaining} ${plural(next.remaining, ["вопрос", "вопроса", "вопросов"])}`));
   body.append(foot);
 }
 
@@ -1062,6 +1125,25 @@ async function pickDuel(x, y, winner, cards, chosen) {
     sleep(reduceMotion ? 0 : 420),
   ]);
   if (error) toast("Не сохранилось: " + error.message);
+  else { const prev = lastDuels.find(d => d.a === a && d.b === b); duelHistory.push({ a, b, prev: prev ? prev.winner : undefined }); }
+  duelBusy = false;
+  loadDuel();
+}
+
+function undoDuelBtn() {
+  const u = el("button", "btn small light", "Отменить прошлый выбор"); u.type = "button";
+  u.onclick = undoDuel;
+  return u;
+}
+async function undoDuel() {
+  if (duelBusy || !duelHistory.length) return;
+  duelBusy = true;
+  const { a, b, prev } = duelHistory.pop();
+  const { error } = prev === undefined
+    ? await sb.from("date_duels").delete().eq("person", me).eq("a", a).eq("b", b)
+    : await sb.from("date_duels").upsert({ person: me, a, b, winner: prev, updated_at: new Date().toISOString() });
+  if (error) { toast("Не получилось отменить: " + error.message); duelHistory.push({ a, b, prev }); }
+  else toast("Прошлый выбор отменён");
   duelBusy = false;
   loadDuel();
 }
@@ -1185,6 +1267,7 @@ function markTargets() {
     s.classList.toggle("can", !!selected && !own && fits(selected.id, here.slot));
     s.classList.toggle("is-sel", !!own);
   });
+  syncCancel();
 }
 function select(id, from) {
   const same = selected && selected.id === id && (selected.from ? sameFrom(selected.from, from) : !from);
@@ -1192,6 +1275,14 @@ function select(id, from) {
   markTargets(); renderTray();
 }
 function clearSelection() { selected = null; markTargets(); }
+function syncCancel() {
+  const on = !!selected;
+  $("trayCancel").hidden = !on; $("trayHint").hidden = on;
+}
+$("trayCancel").onclick = () => { selected = null; markTargets(); renderTray(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && current === "plan" && selected) { selected = null; markTargets(); renderTray(); }
+});
 
 function onSlotTap(day, slot) {
   if (suppressClick) return;
