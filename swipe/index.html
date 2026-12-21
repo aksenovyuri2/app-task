@@ -119,6 +119,12 @@
   /* ---------- photo or cover ---------- */
   .media { position: relative; display: block; overflow: hidden; background: var(--stone); }
   .media img { width: 100%; height: 100%; object-fit: cover; }
+  .media .bars { position: absolute; z-index: 2; bottom: 12px; left: 12px; right: 12px; display: flex; gap: 4px; pointer-events: none; }
+  .media .bars i { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .45); box-shadow: 0 0 4px rgb(0 0 0 / .25); transition: background .25s; }
+  .media .bars i.on { background: #fff; }
+  .media.gallery img { animation: photo-in .35s ease both; }
+  @keyframes photo-in { from { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .media.gallery img { animation: none; } }
   .cover { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 8% 9%; background: var(--c, var(--gold)); }
   .cover b { font-weight: 600; font-size: var(--cf, clamp(28px, 7vw, 54px)); line-height: .95; letter-spacing: -.045em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .cover .glyph { position: absolute; top: 8%; right: 8%; width: 22%; max-width: 56px; aspect-ratio: 1; border-radius: 50%; background: var(--forest) var(--glyph) center / 54% no-repeat; }
@@ -424,7 +430,7 @@
   <section class="swipe-layout" id="swipeScreen" aria-labelledby="swipeTitle" hidden>
     <div class="swipe-side">
       <h1 class="screen-title" id="swipeTitle">Нравится?</h1>
-      <p class="lede">Вправо — хочу, влево — нет, вверх — очень хочу.</p>
+      <p class="lede">Вправо — хочу, влево — нет, вверх — очень хочу. Нажми на фото, чтобы листать.</p>
       <div id="progressWrap">
         <p class="count"><b id="progress">0</b><span id="progressOf">из 0</span></p>
         <div class="meter"><i id="progressBar"></i></div>
@@ -551,6 +557,34 @@ function media(item, cls) {
     img.src = u;
     m.append(img);
   } else m.append(cover(item));
+  return m;
+}
+// All photos of a place: the main one first, then the extra ones, without repeats.
+function photos(item) {
+  return [...new Set([item.image_url, ...(item.images || [])].map(safeUrl).filter(Boolean))];
+}
+// Swipe card gallery: thin bars on top, a tap on the left or right half of the photo flips it.
+function gallery(item) {
+  const list = photos(item), m = media(item);
+  if (list.length < 2) return m;
+  m.classList.add("gallery"); m.dataset.i = "0";
+  m.setAttribute("aria-label", `Фото 1 из ${list.length}. Нажми справа или слева на фото, чтобы листать`);
+  const bars = el("span", "bars");
+  list.forEach((_, i) => bars.append(el("i", i ? null : "on")));
+  m.append(bars);
+  m.flip = (dir) => {
+    const i = (Number(m.dataset.i) + dir + list.length) % list.length;
+    m.dataset.i = String(i);
+    [...bars.children].forEach((b, j) => b.classList.toggle("on", j === i));
+    m.setAttribute("aria-label", `Фото ${i + 1} из ${list.length}. Нажми справа или слева на фото, чтобы листать`);
+    const img = document.createElement("img");
+    img.alt = ""; img.decoding = "async"; img.draggable = false; img.referrerPolicy = "no-referrer";
+    img.onerror = () => { list.splice(i, 1); bars.children[i]?.remove(); if (list.length < 2) bars.remove(); m.dataset.i = String(Math.max(0, i - 1)); };
+    img.src = list[i];
+    m.querySelector("img, .cover")?.replaceWith(img);
+    const next = new Image(); next.referrerPolicy = "no-referrer"; next.src = list[(i + 1) % list.length];
+  };
+  const pre = new Image(); pre.referrerPolicy = "no-referrer"; pre.src = list[1];
   return m;
 }
 function pill(text, color) {
@@ -705,7 +739,7 @@ async function saveSwipe(id, verdict) {
 
 function buildCard(a) {
   const c = el("article", "card");
-  c.append(media(a));
+  c.append(gallery(a));
   const tags = el("div", "tags");
   tags.append(a.price ? el("span", "tag", a.price) : el("span"));
   const link = safeUrl(a.url);
@@ -783,9 +817,18 @@ function attachDrag(card) {
     st.no.style.setProperty("--p", clamp(-dx / 100));
     st.super.style.setProperty("--p", Math.abs(dx) < 60 ? clamp(-dy / 100) : 0);
   });
-  const end = () => {
+  const end = (e) => {
     if (!dragging) return; dragging = false;
     card.classList.remove("is-dragging");
+    const g = card.querySelector(".media.gallery");
+    if (e.type === "pointerup" && Math.hypot(dx, dy) < 8 && g?.flip) {
+      const r = g.getBoundingClientRect();
+      if (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left && e.clientX <= r.right) {
+        card.style.transition = ""; card.style.transform = "";
+        g.flip(e.clientX < r.left + r.width / 2 ? -1 : 1);
+        return;
+      }
+    }
     if (dx > 110) decide("yes");
     else if (dx < -110) decide("no");
     else if (dy < -120 && Math.abs(dx) < 80) decide("super");
