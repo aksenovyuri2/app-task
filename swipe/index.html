@@ -293,7 +293,29 @@
   .placed .thumb { width: 44px; height: 44px; border-radius: 11px; }
   .placed .t { font-size: 14.5px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .placed .a { font-size: 12.5px; color: var(--forest-300); }
-  .placed .a.far { color: #8a5a00; }
+  .slot-body { display: grid; gap: 8px; min-width: 0; }
+  .extras { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 11px; border-radius: 14px; background: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--forest); text-align: left; }
+  .chip.bad { background: #fde8e9; color: #a1262b; }
+  .chip.warn { background: #fdf3d0; color: #6b4a00; }
+  .chip.ok { background: var(--mint); color: var(--fern); }
+  button.chip { cursor: pointer; transition: scale .35s var(--ease-bounce); }
+  button.chip:hover { scale: 1.04; }
+  button.chip.todo { background: var(--forest); color: #fff; }
+  .chip.alt { background: var(--ice); }
+  .note-in { width: 100%; min-height: 36px; padding: 7px 12px; border-radius: 12px; border: 1.5px solid var(--stone); background: #fff; font: inherit; font-size: 14px; color: var(--forest); }
+  .note-in:focus { outline: none; border-color: var(--slate); }
+  .note-t { font-size: 13.5px; color: var(--forest); background: #fff; border-radius: 12px; padding: 7px 12px; text-align: left; cursor: pointer; }
+  .leg { display: flex; align-items: center; gap: 8px; margin: 6px 0 -2px 14px; font-size: 12.5px; color: var(--forest-300); }
+  .leg::before { content: ""; width: 2px; height: 18px; border-radius: 2px; background: repeating-linear-gradient(var(--forest-200) 0 3px, transparent 3px 6px); }
+  .leg.long { color: #8a5a00; }
+  .day-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 4px; font-size: 13px; color: var(--forest-300); }
+  .day-meta b { font-weight: 600; color: var(--forest); }
+  .day-meta .long b { color: #8a5a00; }
+  .day-meta a { color: var(--fern); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .plan-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .progress { margin-top: 6px; font-size: 14px; color: var(--forest-300); }
+  .progress b { color: var(--forest); font-weight: 600; }
   .handle { touch-action: none; cursor: grab; width: 30px; height: 36px; display: grid; place-items: center; color: var(--forest-200); }
   .handle:hover { color: var(--forest); }
   .x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--forest-300); transition: background .2s, color .2s, scale .4s var(--ease-bounce); }
@@ -471,6 +493,7 @@
       <div>
         <h1 class="screen-title" id="rankTitle">Рейтинг</h1>
         <p class="lede" id="rankStat"></p>
+        <p class="progress" id="rankProgress"></p>
       </div>
       <div class="seg" id="rankFilter" role="group" aria-label="Тип"></div>
     </div>
@@ -487,6 +510,11 @@
       <div>
         <h1 class="screen-title" id="planTitle">План поездки</h1>
         <p class="lede" id="planStat">Перетащи места в дни или выбери место, а потом слот.</p>
+        <p class="progress" id="planProgress"></p>
+      </div>
+      <div class="plan-tools">
+        <button type="button" class="btn small light" id="planIcs">В календарь</button>
+        <button type="button" class="btn small light" id="planCopy">Скопировать план</button>
       </div>
     </div>
     <div class="plan-layout">
@@ -925,6 +953,7 @@ async function loadRanking() {
   $("rankStat").textContent = data.length
     ? `${data.length} ${plural(data.length, ["место", "места", "мест"])}${matches ? `, хотите оба: ${matches}` : ""}`
     : "";
+  showProgress($("rankProgress"));
   if (!data.length) { podium.hidden = true; list.append(el("p", "empty", "Здесь пока пусто. Сначала посвайпайте места.")); return; }
 
   const top = data.filter(r => r.score > 0).slice(0, 3);
@@ -1215,34 +1244,185 @@ const mobileTray = () => innerWidth < 900;
 
 let planRows = [];             // ranked options
 let plan = new Map();          // "day|slot" -> activity_id
+let meta = new Map();          // "day|slot" -> { booked, note }
+let info = new Map();          // activity_id -> full row of date_activities
+let forecast = {};             // "base|day" -> { tmin, tmax, rain, wind }
 let trayKind = "all";
 let selected = null;           // { id, from: {day, slot} | null }
 let drag = null;
 let suppressClick = false;
 
 const byId = (id) => planRows.find(r => r.id === id);
+const fullOf = (id) => ({ ...(byId(id) || {}), ...(info.get(id) || {}) });
+
+/* ---------- plan checks: opening days, travel, bookings, weather ---------- */
+// Sunrise and sunset for Kaliningrad / Yantarny, worked out for these dates (NOAA formula).
+const SUN = { "2027-01-08": "8:59–16:31", "2027-01-09": "8:58–16:33", "2027-01-10": "9:00–16:36", "2027-01-11": "9:00–16:37", "2027-01-12": "8:59–16:39" };
+const BASE_AT = { "Калининград": [54.7104, 20.5101], "Янтарный": [54.869, 19.94] };
+const SLOT_TIME = { breakfast: ["09:30", "10:30"], act1: ["11:00", "13:30"], lunch: ["14:00", "15:00"], act2: ["15:30", "18:00"], dinner: ["19:30", "21:30"] };
+const posOf = (a) => (a && a.lat != null ? [a.lat, a.lng] : null);
+function km([a, b], [c, d]) {
+  const r = Math.PI / 180;
+  const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(x));
+}
+// Rough drive: roads are ~30% longer than a straight line, ~65 km/h on regional roads, plus 10 min to park. Same town counts as no drive.
+function driveMin(p, q) {
+  if (!p || !q) return 0;
+  const d = km(p, q);
+  return d < 4 ? 0 : Math.round(d * 1.3 / 65 * 60 + 10);
+}
+function fmtMin(m) {
+  const h = Math.floor(m / 60), mm = m % 60;
+  return [h ? h + " ч" : "", mm || !h ? mm + " мин" : ""].filter(Boolean).join(" ");
+}
+function issues(a, day, slot) {
+  const out = [], note = a.schedule_note ? " " + a.schedule_note : "";
+  if (a.only_dates && a.only_dates.length && !a.only_dates.includes(day)) out.push({ lvl: "bad", text: "Не в этот день." + note });
+  else if ((a.closed_dates || []).includes(day)) out.push({ lvl: "bad", text: "В этот день закрыто." + note });
+  else if ((a.maybe_closed_dates || []).includes(day)) out.push({ lvl: "warn", text: "Проверь часы." + note });
+  if (a.indoor === false && slot === "act2") out.push({ lvl: "warn", text: `Это на улице, а темнеет в ${(SUN[day] || "–16:30").split("–")[1]}. Лучше поставить на утро.` });
+  return out;
+}
+const badWeather = (f) => !!f && (f.rain >= 3 || f.wind >= 12);
+// Best-ranked indoor activity within 25 km that is free and open that day.
+function rainPlan(a, day) {
+  const p = posOf(a); if (!p) return null;
+  const used = new Set(plan.values());
+  for (const r of planRows) {
+    const x = fullOf(r.id);
+    if (x.kind !== "activity" || x.indoor === false || used.has(x.id) || r.score < 0) continue;
+    if (!posOf(x) || km(p, posOf(x)) > 25 || issues(x, day, "act1").length) continue;
+    return x;
+  }
+  return null;
+}
+async function loadForecast() {
+  if (Object.keys(forecast).length) return;
+  for (const [name, [lat, lng]] of Object.entries(BASE_AT)) {
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&wind_speed_unit=ms&timezone=Europe%2FKaliningrad&start_date=2027-01-08&end_date=2027-01-12`;
+      const j = await (await fetch(u)).json();
+      if (!j.daily) continue;           // the forecast covers 16 days ahead; earlier it just says no
+      j.daily.time.forEach((t, i) => {
+        forecast[name + "|" + t] = { tmin: j.daily.temperature_2m_min[i], tmax: j.daily.temperature_2m_max[i], rain: j.daily.precipitation_sum[i], wind: j.daily.wind_speed_10m_max[i] };
+      });
+    } catch { /* no forecast is fine */ }
+  }
+  if (Object.keys(forecast).length) renderPlan();
+}
+function weatherText(f) {
+  const t = (v) => (v > 0 ? "+" : "") + Math.round(v) + "°";
+  const parts = [`${t(f.tmin)}…${t(f.tmax)}`];
+  if (f.rain >= 0.5) parts.push(`осадки ${Math.round(f.rain)} мм`);
+  parts.push(`ветер до ${Math.round(f.wind)} м/с`);
+  return parts.join(", ");
+}
+function mapQuery(a) {
+  try { const t = new URL(a.url).searchParams.get("text"); if (/yandex\.ru\/maps/.test(a.url) && t) return t; } catch {}
+  return [shortName(a.title), a.area].filter(Boolean).join(", ");
+}
+function routeUrl(base, items) {
+  const pts = [base, ...items.map(mapQuery)];
+  return "https://yandex.ru/maps/?rtt=auto&rtext=" + encodeURIComponent(pts.join("~"));
+}
+async function saveMeta(day, slot, patch) {
+  const k = slotKey(day, slot);
+  meta.set(k, { ...(meta.get(k) || {}), ...patch });
+  renderPlan(); cachePlan();
+  const { error } = await sb.from("date_plan").update(patch).eq("day", day).eq("slot", slot);
+  if (error) { toast("Не сохранилось: " + error.message); loadPlan(); }
+}
+function cachePlan() {
+  try { localStorage.setItem("planCache", JSON.stringify({ planRows, plan: [...plan], meta: [...meta], info: [...info] })); } catch {}
+}
+function fromCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem("planCache") || "null"); if (!c) return false;
+    planRows = c.planRows; plan = new Map(c.plan); meta = new Map(c.meta); info = new Map(c.info);
+    return true;
+  } catch { return false; }
+}
+async function showProgress(node) {
+  if (!node) return;
+  const [s, a] = await Promise.all([sb.from("date_swipes").select("person"), loadActivities().catch(() => null)]);
+  if (s.error || !a) return;
+  const n = { yura: 0, lena: 0 };
+  for (const r of s.data) if (r.person in n) n[r.person]++;
+  const total = a.length;
+  node.replaceChildren();
+  ["yura", "lena"].forEach((who, i) => {
+    if (i) node.append(", ");
+    const b = el("b", null, `${PEOPLE[who]} ${Math.min(n[who], total)} из ${total}`);
+    node.append(b);
+  });
+  const left = ["yura", "lena"].filter(w => n[w] < total).map(w => PEOPLE[w]);
+  node.append(left.length ? `. Рейтинг станет точнее, когда ${left.join(" и ")} досвайпа${left.length > 1 ? "ют" : "ет"}.` : ". Оба посвайпали все места.");
+}
 const fits = (id, slot) => { const r = byId(id); return !!r && r.kind === SLOTS[slot].kind; };
 const sameFrom = (a, b) => !!a && !!b && a.day === b.day && a.slot === b.slot;
 
 async function loadPlan() {
-  const [ranked, p] = await Promise.all([fetchRanked(), sb.from("date_plan").select("day, slot, activity_id"), loadActivities().catch(() => [])]);
-  if (ranked.error || p.error) { $("planDays").replaceChildren(el("p", "empty", "Не получилось загрузить: " + (ranked.error || p.error).message)); return; }
-  const imgs = new Map(activities.map(a => [a.id, a.image_url]));
-  planRows = ranked.rows.map(r => ({ ...r, image_url: r.image_url || imgs.get(r.id) }));
+  // Show the saved copy at once: on the coast the network can take a while to give up.
+  const hadCache = !planRows.length && fromCache();
+  if (hadCache) { renderPlan(); renderTray(); }
+  let ranked, p;
+  try { [ranked, p] = await Promise.all([fetchRanked(), sb.from("date_plan").select("day, slot, activity_id, booked, note"), loadActivities().catch(() => [])]); }
+  catch (e) { ranked = { error: e }; }
+  if (ranked.error || !p || p.error) {
+    if (planRows.length || fromCache()) { toast("Нет связи. Показываю сохранённый план"); renderPlan(); renderTray(); return; }
+    $("planDays").replaceChildren(el("p", "empty", "Не получилось загрузить: " + (ranked.error || p.error).message)); return;
+  }
+  info = new Map(activities.map(a => [a.id, a]));
+  planRows = ranked.rows.map(r => ({ ...r, image_url: r.image_url || info.get(r.id)?.image_url }));
   plan = new Map(p.data.map(r => [slotKey(r.day, r.slot), r.activity_id]));
+  meta = new Map(p.data.map(r => [slotKey(r.day, r.slot), { booked: r.booked, note: r.note }]));
+  cachePlan();
   renderPlan(); renderTray();
+  showProgress($("planProgress"));
+  loadForecast();
 }
 
 function renderPlan() {
   const box = $("planDays"); box.replaceChildren();
-  $("planStat").textContent = `Заполнено ${plan.size} из ${TOTAL_SLOTS}. Перетащи место в день или нажми на место, а потом на слот.`;
+  let bad = 0, unbooked = 0;
+  for (const [k, id] of plan) {
+    const [day, slot] = k.split("|"), a = fullOf(id);
+    if (issues(a, day, slot).some(i => i.lvl === "bad")) bad++;
+    if (a.needs_booking && !meta.get(k)?.booked) unbooked++;
+  }
+  $("planStat").textContent = `Заполнено ${plan.size} из ${TOTAL_SLOTS}.`
+    + (bad ? ` Не работает в выбранный день: ${bad}.` : "")
+    + (unbooked ? ` Ещё не забронировано: ${unbooked}.` : plan.size ? " Всё, что требует брони, забронировано." : "")
+    + " Перетащи место в день или нажми на место, а потом на слот.";
   for (const d of DAYS) {
     const card = el("div", "day" + (d.slots.length ? "" : " off"));
     const h = el("div", "day-h"); h.append(el("h3", null, d.title));
     const base = el("span", "base", d.base); if (BASE_COLOR[d.base]) base.style.setProperty("--b", BASE_COLOR[d.base]);
     h.append(base); card.append(h);
     if (d.note) card.append(el("p", "note", d.note));
+    const basePos = BASE_AT[d.base];
+    const filled = d.slots.map(slot => fullOf(plan.get(slotKey(d.day, slot)))).filter(a => a.id);
+    let total = 0, at = basePos;
+    for (const a of filled) { total += driveMin(at, posOf(a)); at = posOf(a) || at; }
+    total += driveMin(at, basePos);
+    const wx = forecast[d.base + "|" + d.day];
+    if (d.slots.length) {
+      const m = el("div", "day-meta");
+      if (SUN[d.day]) { const s = el("span"); s.append("Светло ", el("b", null, SUN[d.day])); m.append(s); }
+      if (wx) { const s = el("span"); s.append("Прогноз ", el("b", null, weatherText(wx))); m.append(s); }
+      if (total) { const s = el("span", total > 150 ? "long" : ""); s.append("В дороге ", el("b", null, "≈ " + fmtMin(total))); if (total > 150) s.append(", многовато для одного дня"); m.append(s); }
+      if (filled.length > 1 || total) { const a = el("a", null, "Маршрут дня"); a.href = routeUrl(d.base, filled); a.target = "_blank"; a.rel = "noopener"; m.append(a); }
+      card.append(m);
+    }
+    let prevPos = basePos;
     for (const slot of d.slots) {
+      const cur = fullOf(plan.get(slotKey(d.day, slot)));
+      if (cur.id) {
+        const m = driveMin(prevPos, posOf(cur));
+        if (m >= 15) card.append(el("div", "leg" + (m > 60 ? " long" : ""), `Дорога ≈ ${fmtMin(m)}, ${cur.area}`));
+        prevPos = posOf(cur) || prevPos;
+      }
       const s = el("div", "slot");
       s.dataset.day = d.day; s.dataset.slot = slot; s.tabIndex = 0;
       const lab = el("span", "sl"); const dot = el("span", "dot"); dot.style.setProperty("--k", KIND_COLOR[SLOTS[slot].kind]);
@@ -1252,10 +1432,9 @@ function renderPlan() {
         s.classList.add("filled");
         const pl = el("div", "placed");
         pl.append(media(r, "thumb"));
-        const info = el("div"); info.style.minWidth = "0";
-        info.append(el("div", "t", r.title));
-        const far = r.area && r.area !== d.base;
-        info.append(el("div", "a" + (far ? " far" : ""), far ? `Ехать в ${r.area}` : (r.area || "")));
+        const inf = el("div"); inf.style.minWidth = "0";
+        inf.append(el("div", "t", r.title));
+        inf.append(el("div", "a", r.area || ""));
         const handle = el("button", "handle"); handle.type = "button"; handle.setAttribute("aria-label", "Перетащить в другой слот");
         handle.innerHTML = '<svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.4"/><circle cx="10" cy="3" r="1.4"/><circle cx="4" cy="7" r="1.4"/><circle cx="10" cy="7" r="1.4"/><circle cx="4" cy="11" r="1.4"/><circle cx="10" cy="11" r="1.4"/></svg>';
         handle.addEventListener("pointerdown", e => startPress(e, id, { day: d.day, slot }, handle));
@@ -1263,7 +1442,34 @@ function renderPlan() {
         const x = el("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Убрать из плана");
         x.innerHTML = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
         x.onclick = (e) => { e.stopPropagation(); clearSlot(d.day, slot); };
-        pl.append(info, handle, x); s.append(pl);
+        pl.append(inf, handle, x);
+        const body = el("div", "slot-body"); body.append(pl);
+        const k = slotKey(d.day, slot), mt = meta.get(k) || {}, a = fullOf(id);
+        const ex = el("div", "extras");
+        for (const i of issues(a, d.day, slot)) ex.append(el("span", "chip " + i.lvl, i.text));
+        if (a.needs_booking) {
+          const b = el("button", "chip " + (mt.booked ? "ok" : "todo"), mt.booked ? "Забронировано ✓" : "Нужна бронь. Отметить, что забронировали");
+          b.type = "button"; b.setAttribute("aria-pressed", !!mt.booked);
+          b.onclick = (e) => { e.stopPropagation(); saveMeta(d.day, slot, { booked: !mt.booked }); };
+          ex.append(b);
+        }
+        if (a.indoor === false) {
+          const alt = rainPlan(a, d.day);
+          if (alt) ex.append(el("span", "chip " + (badWeather(wx) ? "warn" : "alt"), (badWeather(wx) ? "По прогнозу непогода. Замена под крышей: " : "Если непогода: ") + shortName(alt.title)));
+        }
+        if (!mt.note) {
+          const nb = el("button", "chip", "+ Заметка"); nb.type = "button";
+          nb.onclick = (e) => { e.stopPropagation(); editNote(body, d.day, slot, ""); };
+          ex.append(nb);
+        }
+        if (ex.children.length) body.append(ex);
+        if (mt.note) {
+          const nt = el("button", "note-t", mt.note); nt.type = "button"; nt.setAttribute("aria-label", "Изменить заметку: " + mt.note);
+          nt.onclick = (e) => { e.stopPropagation(); editNote(body, d.day, slot, mt.note); };
+          body.append(nt);
+        }
+        if (a.schedule_note && !issues(a, d.day, slot).length) inf.append(el("div", "a", a.schedule_note));
+        s.append(body);
       } else s.append(el("span", "hint", `Перетащи сюда ${SLOTS[slot].hint}`));
       s.onclick = () => onSlotTap(d.day, slot);
       s.onkeydown = (e) => { if (e.target === s && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onSlotTap(d.day, slot); } };
@@ -1272,6 +1478,69 @@ function renderPlan() {
     box.append(card);
   }
   markTargets();
+}
+
+function editNote(body, day, slot, cur) {
+  body.querySelector(".note-t")?.remove();
+  const inp = el("input", "note-in"); inp.value = cur; inp.placeholder = "Например: столик у окна, взять наличные"; inp.maxLength = 300;
+  inp.setAttribute("aria-label", "Заметка");
+  ["click", "pointerdown", "keydown"].forEach(t => inp.addEventListener(t, e => e.stopPropagation()));
+  let done = false;
+  const save = () => { if (done) return; done = true; const v = inp.value.trim(); if (v !== cur) saveMeta(day, slot, { note: v || null }); else renderPlan(); };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") { done = true; renderPlan(); } });
+  inp.addEventListener("blur", save);
+  body.append(inp); inp.focus();
+}
+
+function planItems() {
+  const out = [];
+  for (const d of DAYS) for (const slot of d.slots) {
+    const k = slotKey(d.day, slot), id = plan.get(k);
+    if (id) out.push({ d, slot, a: fullOf(id), m: meta.get(k) || {} });
+  }
+  return out;
+}
+function icsEscape(t) { return String(t || "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\n/g, "\\n"); }
+function toUtc(day, hm) {   // Kaliningrad is UTC+2 all year
+  const [h, m] = hm.split(":").map(Number);
+  const t = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), h - 2, m));
+  return t.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+function exportIcs() {
+  const items = planItems();
+  if (!items.length) { toast("План пока пустой"); return; }
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//yura-lena//plan//RU", "CALSCALE:GREGORIAN"];
+  const stamp = toUtc("2026-12-01", "12:00");
+  for (const { d, slot, a, m } of items) {
+    const [from, to] = SLOT_TIME[slot];
+    const desc = [a.price, a.schedule_note, a.needs_booking ? (m.booked ? "Бронь есть" : "Нужна бронь") : "", m.note ? "Заметка: " + m.note : "", safeUrl(a.url)].filter(Boolean).join("\n");
+    L.push("BEGIN:VEVENT", `UID:${d.day}-${slot}@yura-lena`, `DTSTAMP:${stamp}`, `DTSTART:${toUtc(d.day, from)}`, `DTEND:${toUtc(d.day, to)}`,
+      `SUMMARY:${icsEscape(SLOTS[slot].label + ": " + a.title)}`, `LOCATION:${icsEscape(mapQuery(a))}`, `DESCRIPTION:${icsEscape(desc)}`, "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  const url = URL.createObjectURL(new Blob([L.join("\r\n")], { type: "text/calendar;charset=utf-8" }));
+  const link = el("a"); link.href = url; link.download = "plan-kaliningrad.ics"; document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast("Файл календаря скачан. Открой его, чтобы добавить события");
+}
+async function copyPlan() {
+  const items = planItems();
+  if (!items.length) { toast("План пока пустой"); return; }
+  const lines = [];
+  for (const d of DAYS) {
+    const mine = items.filter(i => i.d === d); if (!mine.length) continue;
+    lines.push("", d.title);
+    for (const { slot, a, m } of mine) {
+      lines.push(`${SLOT_TIME[slot][0]} ${SLOTS[slot].label}: ${a.title}` + (a.needs_booking ? (m.booked ? " (бронь есть)" : " (нужна бронь)") : ""));
+      if (m.note) lines.push("   " + m.note);
+      lines.push("   https://yandex.ru/maps/?text=" + encodeURIComponent(mapQuery(a)));
+    }
+  }
+  const text = ("План поездки в Калининград" + lines.join("\n")).trim();
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "План поездки", text });
+    else { await navigator.clipboard.writeText(text); toast("План скопирован"); }
+  } catch (e) { if (e.name !== "AbortError") toast("Не получилось скопировать"); }
 }
 
 function renderTray() {
@@ -1323,6 +1592,9 @@ function syncCancel() {
   $("trayCancel").hidden = !on; $("trayHint").hidden = on;
 }
 $("trayCancel").onclick = () => { selected = null; markTargets(); renderTray(); };
+$("planIcs").onclick = exportIcs;
+$("planCopy").onclick = copyPlan;
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && current === "plan" && selected) { selected = null; markTargets(); renderTray(); }
 });
@@ -1345,19 +1617,22 @@ function onSlotTap(day, slot) {
 async function place(id, day, slot, from) {
   const key = slotKey(day, slot), prev = plan.get(key);
   const now = new Date().toISOString();
-  const ops = [sb.from("date_plan").upsert({ day, slot, activity_id: id, updated_at: now })];
-  plan.set(key, id);
+  const fk = from && slotKey(from.day, from.slot);
+  const mine = (from ? meta.get(fk) : null) || { booked: false, note: null };
+  const theirs = meta.get(key) || { booked: false, note: null };
+  const row = (dd, ss, aid, m) => ({ day: dd, slot: ss, activity_id: aid, booked: !!m.booked, note: m.note || null, updated_at: now });
+  const ops = [sb.from("date_plan").upsert(row(day, slot, id, mine))];
+  plan.set(key, id); meta.set(key, mine);
   if (from) {
-    const fk = slotKey(from.day, from.slot);
     if (prev && prev !== id && fits(prev, from.slot)) {   // swap the two slots
-      plan.set(fk, prev);
-      ops.push(sb.from("date_plan").upsert({ day: from.day, slot: from.slot, activity_id: prev, updated_at: now }));
+      plan.set(fk, prev); meta.set(fk, theirs);
+      ops.push(sb.from("date_plan").upsert(row(from.day, from.slot, prev, theirs)));
     } else {
-      plan.delete(fk);
+      plan.delete(fk); meta.delete(fk);
       ops.push(sb.from("date_plan").delete().eq("day", from.day).eq("slot", from.slot));
     }
   }
-  renderPlan(); renderTray();
+  renderPlan(); renderTray(); cachePlan();
   document.querySelector(`.slot[data-day="${day}"][data-slot="${slot}"]`)?.classList.add("just");
   const res = await Promise.all(ops);
   const err = res.find(r => r.error);
@@ -1365,7 +1640,7 @@ async function place(id, day, slot, from) {
 }
 
 async function clearSlot(day, slot) {
-  plan.delete(slotKey(day, slot)); clearSelection(); renderPlan(); renderTray();
+  plan.delete(slotKey(day, slot)); meta.delete(slotKey(day, slot)); clearSelection(); renderPlan(); renderTray(); cachePlan();
   const { error } = await sb.from("date_plan").delete().eq("day", day).eq("slot", slot);
   if (error) { toast("Не сохранилось: " + error.message); loadPlan(); }
 }
