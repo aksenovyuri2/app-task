@@ -375,6 +375,27 @@
   .drag-ghost { position: fixed; z-index: 50; pointer-events: none; padding: 10px 16px; border-radius: 999px; background: var(--forest); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; translate: -50% -140%; rotate: -4deg; box-shadow: 0 18px 30px -14px rgba(13,46,48,.6); animation: pop .4s var(--ease-bounce); }
   body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
+  .toast-act { margin-left: 14px; padding: 4px 12px; border-radius: 999px; background: var(--slate); color: #fff; font-weight: 600; font-size: 14px; }
+  .slot .empty-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+  .slot .own { flex-shrink: 0; min-height: 34px; padding: 4px 12px; border-radius: 14px; background: #fff; font-size: 13px; font-weight: 500; color: var(--forest); }
+  .tray-search { display: block; width: calc(100% - 32px); margin: 0 16px 10px; }
+  .titem.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 120px; border: 1.5px dashed var(--forest-200); background: #fff; color: var(--forest); font-weight: 500; font-size: 14px; text-align: center; cursor: pointer; }
+  .titem.add b { font-size: 26px; line-height: 1; font-weight: 400; }
+  .titem .own-tag { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 10px; background: var(--lavender); color: #fff; font-size: 11px; font-weight: 600; }
+  .card-dlg { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 24px; background: var(--paper); color: var(--forest); }
+  .card-dlg::backdrop { background: rgba(13, 46, 48, .45); }
+  .card-dlg form { display: grid; gap: 14px; padding: 22px; }
+  .card-dlg h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .card-dlg label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  .card-dlg label.check { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+  .card-dlg label.check input { width: 20px; height: 20px; accent-color: var(--slate); }
+  .card-dlg .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card-dlg select.note-in, .card-dlg textarea.note-in { appearance: auto; }
+  .card-dlg textarea.note-in { min-height: 72px; resize: vertical; }
+  .card-dlg .err { color: #a1262b; font-size: 13px; }
+  .card-dlg .acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+  .card-dlg .acts .del { margin-right: auto; color: #a1262b; }
+  @media (max-width: 480px) { .card-dlg .two { grid-template-columns: 1fr; } }
   .toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; translate: -50% 0; max-width: calc(100vw - 32px); padding: 14px 20px; border-radius: 999px; background: var(--forest); color: #fff; font-size: 15px; animation: toast .55s var(--ease-bounce); }
   @keyframes toast { from { translate: -50% 24px; scale: .9; opacity: 0; } }
 
@@ -390,7 +411,7 @@
     .top { grid-template-columns: 1fr auto; height: auto; padding-top: 12px; padding-bottom: 10px; row-gap: 10px; }
     .tabs { grid-column: 1 / -1; grid-row: 2; }
     .tabs button { padding: 9px 0; font-size: 14.5px; }
-    body.plan-mode main { padding-bottom: 310px; }
+    body.plan-mode main { padding-bottom: 400px; }
     body.plan-mode.tray-closed main { padding-bottom: 90px; }
     .tray-toggle { display: inline-flex; align-items: center; margin-left: auto; }
     .tray-h { align-items: center; }
@@ -543,11 +564,35 @@
     <section class="today" id="today" aria-labelledby="todayTitle" hidden></section>
     <div class="plan-layout">
       <div class="days" id="planDays"></div>
+      <dialog class="card-dlg" id="cardDlg" aria-labelledby="cardDlgTitle">
+        <form method="dialog" id="cardForm" novalidate>
+          <h2 id="cardDlgTitle">Своя карточка</h2>
+          <label>Название<input class="note-in" name="title" maxlength="80" required placeholder="Например, ужин у друзей"></label>
+          <div class="two">
+            <label>Что это<select class="note-in" name="kind"><option value="breakfast">Завтрак</option><option value="meal">Обед или ужин</option><option value="activity">Занятие</option><option value="other">Другое: отдых, дорога</option></select></label>
+            <label>Где<select class="note-in" name="area"><option>Калининград</option><option>Янтарный</option><option>Светлогорск</option><option>Зеленоградск</option><option>Куршская коса</option><option value="">Другое место</option></select></label>
+          </div>
+          <label>Адрес, для маршрута<input class="note-in" name="address" maxlength="160" placeholder="Улица и дом или название на карте"></label>
+          <div class="two">
+            <label>Ссылка<input class="note-in" name="url" type="url" maxlength="300" placeholder="https://…"></label>
+            <label>Цена<input class="note-in" name="price" maxlength="60" placeholder="≈ 3000 ₽ на двоих"></label>
+          </div>
+          <label>Заметка<textarea class="note-in" name="description" maxlength="500" placeholder="Что взять, с кем встречаемся"></textarea></label>
+          <label class="check"><input type="checkbox" name="needs_booking"> Нужна бронь</label>
+          <p class="err" id="cardErr" hidden></p>
+          <div class="acts">
+            <button type="button" class="btn small light del" id="cardDel" hidden>Удалить карточку</button>
+            <button type="button" class="btn small light" id="cardCancel">Отмена</button>
+            <button type="submit" class="btn small" id="cardSave">Сохранить</button>
+          </div>
+        </form>
+      </dialog>
       <aside class="tray" id="tray" aria-label="Места по рейтингу">
         <div class="tray-h"><h3>Места</h3><span id="trayHint">по рейтингу</span><button type="button" class="tray-cancel" id="trayCancel" hidden>Отменить выбор</button><button type="button" class="tray-toggle" id="trayToggle" aria-expanded="true" aria-controls="trayBody">Свернуть</button></div>
         <div id="trayBody">
         <div class="seg" id="trayFilter" role="group" aria-label="Тип"></div>
         <div class="seg" id="trayNear" role="group" aria-label="Где"></div>
+        <input class="note-in tray-search" id="traySearch" type="search" placeholder="Найти по названию" aria-label="Найти место по названию">
         <div class="tray-list" id="trayList"></div>
         </div>
       </aside>
@@ -588,7 +633,12 @@ let deckDirty = false;      // answers changed on another tab
 
 function safeUrl(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : null; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function toast(msg) { const t = el("div", "toast", msg); t.setAttribute("role", "status"); document.body.append(t); setTimeout(() => t.remove(), 3500); }
+function toast(msg, action, fn) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = el("div", "toast", msg); t.setAttribute("role", "status");
+  if (action) { const b = el("button", "toast-act", action); b.type = "button"; b.onclick = () => { t.remove(); fn(); }; t.append(b); }
+  document.body.append(t); setTimeout(() => t.remove(), action ? 7000 : 3500);
+}
 function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; }
 function lines(text) { return String(text || "").split(/\n+/).map(s => s.trim()).filter(Boolean); }
 function shortName(t) { return String(t || "").split(/\s[—–-]\s|:\s|\s\(/)[0].replace(/[«»"]/g, "").trim(); }
@@ -784,7 +834,7 @@ async function loadDeck() {
   if (s.error) { deckFailed(s.error); return; }
   $("swipeLoading").hidden = true;
   mySwipes = new Map(s.data.map(r => [r.activity_id, r.verdict]));
-  queue = activities.filter(x => !mySwipes.has(x.id));
+  queue = activities.filter(x => !x.custom && !mySwipes.has(x.id));
   renderDeck();
 }
 
@@ -1332,7 +1382,8 @@ let selected = null;           // { id, from: {day, slot} | null }
 let drag = null;
 let suppressClick = false;
 
-const byId = (id) => planRows.find(r => r.id === id);
+const byId = (id) => planRows.find(r => r.id === id) || (info.get(id)?.custom ? info.get(id) : undefined);
+const isOwn = (id) => !!info.get(id)?.custom;
 const fullOf = (id) => ({ ...(byId(id) || {}), ...(info.get(id) || {}) });
 
 /* ---------- plan checks: opening days, travel, bookings, weather ---------- */
@@ -1409,6 +1460,7 @@ function weatherText(f) {
   return parts.join(", ");
 }
 function mapQuery(a) {
+  if (a.address) return [a.address, a.area].filter(Boolean).join(", ");
   try { const t = new URL(a.url).searchParams.get("text"); if (/yandex\.ru\/maps/.test(a.url) && t) return t; } catch {}
   return [shortName(a.title), a.area].filter(Boolean).join(", ");
 }
@@ -1428,6 +1480,8 @@ let outbox = (() => { try { return JSON.parse(localStorage.getItem("planOutbox")
 let flushing = false;
 const saveOutbox = () => { try { localStorage.setItem("planOutbox", JSON.stringify(outbox)); } catch {} };
 function runOp(o) {
+  if (o.op === "card") return Promise.resolve(sb.from("date_activities").upsert(o.row)).then(r => r, e => ({ error: e }));
+  if (o.op === "carddel") return Promise.resolve(sb.from("date_activities").delete().eq("id", o.id).eq("custom", true)).then(r => r, e => ({ error: e }));
   const t = sb.from("date_plan");
   const q = o.op === "upsert" ? t.upsert(o.row)
     : o.op === "delete" ? t.delete().eq("day", o.day).eq("slot", o.slot)
@@ -1482,7 +1536,7 @@ async function showProgress(node) {
   if (s.error || !a) return;
   const n = { yura: 0, lena: 0 };
   for (const r of s.data) if (r.person in n) n[r.person]++;
-  const total = a.length;
+  const total = a.filter(x => !x.custom).length;
   node.replaceChildren();
   ["yura", "lena"].forEach((who, i) => {
     if (i) node.append(", ");
@@ -1492,7 +1546,8 @@ async function showProgress(node) {
   const left = ["yura", "lena"].filter(w => n[w] < total).map(w => PEOPLE[w]);
   node.append(left.length ? `. Рейтинг станет точнее, когда ${left.join(" и ")} досвайпа${left.length > 1 ? "ют" : "ет"}.` : ". Оба посвайпали все места.");
 }
-const fits = (id, slot) => { const r = byId(id); return !!r && r.kind === SLOTS[slot].kind; };
+// Own cards go anywhere: they are whatever the two of you decided.
+const fits = (id, slot) => { const r = byId(id); return !!r && (r.custom || r.kind === SLOTS[slot].kind); };
 const sameFrom = (a, b) => !!a && !!b && a.day === b.day && a.slot === b.slot;
 
 async function loadPlan() {
@@ -1505,6 +1560,7 @@ async function loadPlan() {
     return;
   }
   let ranked, p;
+  activitiesReady = null;
   try { [ranked, p] = await Promise.all([fetchRanked(), sb.from("date_plan").select("day, slot, activity_id, booked, note, time"), loadActivities().catch(() => [])]); }
   catch (e) { ranked = { error: e }; }
   if (ranked.error || !p || p.error) {
@@ -1554,7 +1610,7 @@ function renderPlan() {
       if (filled.length > 1 || total) { const a = el("a", null, "Маршрут дня"); a.href = routeUrl(d.start || d.base, filled); a.target = "_blank"; a.rel = "noopener"; m.append(a); }
       card.append(m);
     }
-    let prevPos = startPos;
+    let prevPos = startPos, prevStart = null;
     for (const slot of d.slots) {
       const cur = fullOf(plan.get(slotKey(d.day, slot)));
       if (cur.id) {
@@ -1589,6 +1645,15 @@ function renderPlan() {
         tb.setAttribute("aria-label", mt.time ? `Время ${mt.time}, изменить` : "Указать своё время");
         tb.onclick = (e) => { e.stopPropagation(); editTime(tb, d.day, slot, mt.time); };
         ex.append(tb);
+        if (a.description && a.custom) inf.append(el("div", "a", a.description));
+        if (a.custom) {
+          const eb = el("button", "chip", "Своя карточка" + (PEOPLE[a.created_by] ? ", добавил" + (a.created_by === "lena" ? "а " : " ") + PEOPLE[a.created_by] : "") + ". Изменить");
+          eb.type = "button"; eb.onclick = (e) => { e.stopPropagation(); openCard(id, null); };
+          ex.append(eb);
+        }
+        const st = startOf(d.day, slot);
+        if (prevStart && st < prevStart) ex.append(el("span", "chip warn", `Начало раньше предыдущего пункта (${prevStart}). Проверь время`));
+        prevStart = st;
         for (const i of issues(a, d.day, slot, startOf(d.day, slot))) ex.append(el("span", "chip " + i.lvl, i.text));
         if (a.needs_booking) {
           const b = el("button", "chip " + (mt.booked ? "ok" : "todo"), mt.booked ? "Забронировано ✓" : "Нужна бронь. Отметить, что забронировали");
@@ -1613,7 +1678,14 @@ function renderPlan() {
         }
         if (a.schedule_note && !issues(a, d.day, slot, startOf(d.day, slot)).length) inf.append(el("div", "a", a.schedule_note));
         s.append(body);
-      } else s.append(el("span", "hint", `Перетащи сюда ${SLOTS[slot].hint}`));
+      } else {
+        const row = el("div", "empty-row");
+        const own = el("button", "own", "+ Своё"); own.type = "button";
+        own.setAttribute("aria-label", `Добавить своё: ${SLOTS[slot].label.toLowerCase()}, ${d.title}`);
+        own.onclick = (e) => { e.stopPropagation(); openCard(null, { day: d.day, slot }); };
+        row.append(el("span", "hint", `Перетащи сюда ${SLOTS[slot].hint}`), own);
+        s.append(row);
+      }
       s.onclick = () => onSlotTap(d.day, slot);
       s.onkeydown = (e) => { if (e.target === s && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onSlotTap(d.day, slot); } };
       card.append(s);
@@ -1745,6 +1817,7 @@ async function copyPlan() {
 
 let trayOpen = localStorage.getItem("trayOpen") !== null ? localStorage.getItem("trayOpen") === "1" : !inTrip();
 let trayNear = "all";
+let trayQuery = "";
 const NEAR = { all: "Везде", "Калининград": "Рядом с Калининградом", "Янтарный": "Рядом с Янтарным" };
 const NEAR_MIN = 30;   // minutes by car from the base
 function setTray(open) {
@@ -1767,8 +1840,25 @@ function renderTray() {
   }
   const rank = {};
   const near = (r) => trayNear === "all" || driveMin(BASE_AT[trayNear], posOf(fullOf(r.id))) <= NEAR_MIN;
-  const rows = planRows.filter(r => (trayKind === "all" || r.kind === trayKind) && near(r));
-  if (!rows.length) { list.append(el("p", "tray-empty", planRows.length ? "Здесь ничего не нашлось. Попробуй «Везде»." : "Пока пусто. Сначала посвайпайте места.")); return; }
+  const q = trayQuery.trim().toLowerCase();
+  const hit = (r) => !q || (r.title + " " + (r.area || "")).toLowerCase().includes(q);
+  const add = el("button", "titem add"); add.type = "button";
+  add.append(el("b", null, "+"), "Своя карточка");
+  add.onclick = () => openCard(null, null);
+  list.append(add);
+  for (const c of [...info.values()].filter(a => a.custom && hit(a))) {
+    const isSel = selected && !selected.from && selected.id === c.id;
+    const t = el("button", "titem" + (used.has(c.id) ? " used" : "") + (isSel ? " is-sel" : "")); t.type = "button";
+    t.setAttribute("aria-pressed", !!isSel);
+    t.setAttribute("aria-label", `${c.title}, своя карточка`);
+    t.append(media(c), el("span", "own-tag", "Своё"), el("span", "t", c.title));
+    const m = el("span", "m"); m.append(el("span", null, used.has(c.id) ? "В плане: " + used.get(c.id) : (c.area || ""))); t.append(m);
+    t.addEventListener("pointerdown", e => startPress(e, c.id, null, t));
+    t.addEventListener("click", () => { if (suppressClick) return; select(c.id, null); });
+    list.append(t);
+  }
+  const rows = planRows.filter(r => (trayKind === "all" || r.kind === trayKind) && near(r) && hit(r));
+  if (!rows.length) { list.append(el("p", "tray-empty", q ? "По этому названию ничего. Можно сделать свою карточку." : planRows.length ? "Здесь ничего не нашлось. Попробуй «Везде»." : "Пока пусто. Сначала посвайпайте места.")); return; }
   let pos = 0;
   for (const r of rows) {
     rank[r.kind] = trayKind === "all" ? ++pos : (rank[r.kind] || 0) + 1;
@@ -1808,12 +1898,73 @@ function syncCancel() {
 }
 $("trayCancel").onclick = () => { selected = null; markTargets(); renderTray(); };
 $("trayToggle").onclick = () => setTray(!trayOpen);
+$("traySearch").addEventListener("input", e => { trayQuery = e.target.value; renderTray(); });
 $("planIcs").onclick = exportIcs;
 $("planCopy").onclick = copyPlan;
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && current === "plan" && selected) { selected = null; markTargets(); renderTray(); }
 });
+
+/* ---------- own cards: plans that are not in the list ---------- */
+const AREA_AT = { "Калининград": [54.7104, 20.5101], "Янтарный": [54.869, 19.94], "Светлогорск": [54.943, 20.152], "Зеленоградск": [54.959, 20.475], "Куршская коса": [55.183, 20.862] };
+const OWN_EMOJI = { breakfast: "☕", meal: "🍽️", activity: "✨", other: "📌" };
+let cardCtx = null;   // { id, target }
+function openCard(id, target) {
+  const f = $("cardForm"), a = id ? info.get(id) : null;
+  cardCtx = { id, target };
+  f.reset();
+  $("cardDlgTitle").textContent = a ? "Изменить карточку" : "Своя карточка";
+  const day = target && DAYS.find(d => d.day === target.day);
+  f.title.value = a?.title || "";
+  f.kind.value = a?.kind || (target ? SLOTS[target.slot].kind : "activity");
+  f.area.value = a ? (a.area || "") : (day && day.base in AREA_AT ? day.base : "Калининград");
+  f.address.value = a?.address || ""; f.url.value = a?.url || ""; f.price.value = a?.price || "";
+  f.description.value = a?.description || ""; f.needs_booking.checked = !!a?.needs_booking;
+  $("cardDel").hidden = !a; $("cardErr").hidden = true;
+  $("cardSave").textContent = a ? "Сохранить" : target ? "Добавить в план" : "Создать";
+  $("cardDlg").showModal(); f.title.focus();
+}
+$("cardCancel").onclick = () => $("cardDlg").close();
+$("cardForm").addEventListener("input", () => { $("cardErr").hidden = true; });
+$("cardForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $("cardErr");
+  const title = f.title.value.trim(), url = f.url.value.trim();
+  if (!title) { err.textContent = "Напиши название, чтобы карточку было видно в плане."; err.hidden = false; f.title.focus(); return; }
+  if (url && !safeUrl(url)) { err.textContent = "Ссылка должна начинаться с https://"; err.hidden = false; f.url.focus(); return; }
+  const old = cardCtx.id ? info.get(cardCtx.id) : null;
+  const area = f.area.value || null, pos = AREA_AT[area] || null;
+  const row = {
+    id: old?.id || crypto.randomUUID(), custom: true, created_by: old?.created_by || me,
+    title, kind: f.kind.value, area, address: f.address.value.trim() || null, url: url || null,
+    price: f.price.value.trim() || null, description: f.description.value.trim() || null,
+    needs_booking: f.needs_booking.checked, indoor: true, emoji: OWN_EMOJI[f.kind.value],
+    lat: pos ? pos[0] : null, lng: pos ? pos[1] : null,
+  };
+  const full = { ...(old || {}), ...row };
+  info.set(row.id, full);
+  const i = activities.findIndex(a => a.id === row.id);
+  if (i >= 0) activities[i] = full; else activities.push(full);
+  $("cardDlg").close();
+  await sendPlan([{ op: "card", row }]);
+  if (old) { renderPlan(); renderTray(); cachePlan(); toast("Карточка обновлена"); return; }
+  if (cardCtx.target) { await place(row.id, cardCtx.target.day, cardCtx.target.slot, null); toast("Добавили в план"); return; }
+  select(row.id, null); setTray(true);
+  toast("Карточка готова. Нажми на слот, чтобы поставить её в план");
+});
+$("cardDel").onclick = async () => {
+  const id = cardCtx.id, a = info.get(id);
+  const where = [...plan].filter(([, v]) => v === id).map(([k]) => k);
+  if (!confirm(`Удалить «${shortName(a?.title)}»?` + (where.length ? " Она уберётся и из плана." : ""))) return;
+  $("cardDlg").close();
+  for (const k of where) { plan.delete(k); meta.delete(k); }
+  info.delete(id); activities = activities.filter(x => x.id !== id);
+  if (selected?.id === id) selected = null;
+  renderPlan(); renderTray(); cachePlan();
+  await sendPlan([...where.map(k => ({ op: "delete", day: k.split("|")[0], slot: k.split("|")[1] })), { op: "carddel", id }]);
+  toast("Карточка удалена");
+};
 
 function onSlotTap(day, slot) {
   if (suppressClick) return;
@@ -1865,8 +2016,16 @@ async function place(id, day, slot, from) {
 }
 
 async function clearSlot(day, slot) {
-  plan.delete(slotKey(day, slot)); meta.delete(slotKey(day, slot)); clearSelection(); renderPlan(); renderTray(); cachePlan();
+  const k = slotKey(day, slot), id = plan.get(k), m = meta.get(k) || {};
+  plan.delete(k); meta.delete(k); clearSelection(); renderPlan(); renderTray(); cachePlan();
+  toast(`Убрали «${shortName(byId(id)?.title)}»`, "Вернуть", () => restoreSlot(day, slot, id, m));
   await sendPlan([{ op: "delete", day, slot }]);
+}
+async function restoreSlot(day, slot, id, m) {
+  const k = slotKey(day, slot);
+  if (plan.has(k) || !byId(id)) { toast("Этот слот уже занят"); return; }
+  plan.set(k, id); meta.set(k, m); renderPlan(); renderTray(); cachePlan();
+  await sendPlan([{ op: "upsert", row: { day, slot, activity_id: id, booked: !!m.booked, note: m.note || null, time: m.time || null, updated_at: new Date().toISOString() } }]);
 }
 
 // Pointer drag from a tray card or from the handle of a placed option.
