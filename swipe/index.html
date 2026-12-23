@@ -396,6 +396,20 @@
   .card-dlg .acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
   .card-dlg .acts .del { margin-right: auto; color: #a1262b; }
   @media (max-width: 480px) { .card-dlg .two { grid-template-columns: 1fr; } }
+  .pin-dlg { width: min(380px, calc(100vw - 24px)); }
+  .pin-dlg form { justify-items: center; text-align: center; padding: 28px 22px 22px; }
+  .pin-dlg .hint { color: var(--forest-300); font-size: 15px; line-height: 1.4; }
+  .pin-dlg .pin { position: relative; display: flex; gap: 10px; margin: 6px 0; }
+  .pin-dlg .pin i { width: 56px; height: 64px; border-radius: 16px; background: var(--white); border: 2px solid transparent; display: grid; place-items: center; transition: border-color .2s; }
+  .pin-dlg .pin i::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--forest); scale: 0; transition: scale .3s var(--ease-bounce); }
+  .pin-dlg .pin i.on::after { scale: 1; }
+  .pin-dlg .pin:focus-within i.next { border-color: var(--lavender); }
+  .pin-dlg .pin input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: none; color: transparent; caret-color: transparent; font-size: 16px; outline: none; cursor: pointer; }
+  .pin-dlg .pin input::selection { background: transparent; }
+  .pin-dlg.busy .pin { opacity: .5; }
+  .pin-dlg.shake .pin { animation: shake .35s; }
+  @keyframes shake { 25% { translate: -8px 0; } 75% { translate: 8px 0; } }
+  .pin-dlg .err { min-height: 18px; }
   .toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; translate: -50% 0; max-width: calc(100vw - 32px); padding: 14px 20px; border-radius: 999px; background: var(--forest); color: #fff; font-size: 15px; animation: toast .55s var(--ease-bounce); }
   @keyframes toast { from { translate: -50% 24px; scale: .9; opacity: 0; } }
 
@@ -599,12 +613,21 @@
     </div>
   </section>
 </main>
+<dialog class="card-dlg pin-dlg" id="pinDlg" aria-labelledby="pinTitle">
+  <form id="pinForm" novalidate>
+    <h2 id="pinTitle"></h2>
+    <p class="hint" id="pinHint"></p>
+    <div class="pin" id="pinCells"><i></i><i></i><i></i><i></i><input id="pinInput" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-labelledby="pinTitle" aria-describedby="pinHint pinErr"></div>
+    <p class="err" id="pinErr" role="alert"></p>
+    <button type="button" class="btn small light" id="pinCancel">Назад</button>
+  </form>
+</dialog>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://rszwgzyiddqonfsvtvso.supabase.co";
 const SUPABASE_KEY = "sb_publishable_PdQt5MyDfXnftm6btQAwjg_Dm4S7YcH"; // публичный ключ, доступ ограничен RLS
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: authFetch } });
 
 const PEOPLE = { yura: "Юра", lena: "Лена" };
 const VERDICT = { yes: "хочет", no: "нет", super: "очень хочет" };
@@ -787,6 +810,133 @@ function showWho() {
   document.body.classList.remove("plan-mode");
   startHero();
 }
+
+/* ---------- PIN ----------
+   The database checks the PIN and hands out a 24 h token; without it only the public
+   list of places can be read. Token and PIN live in memory, so every visit asks again.
+   A salted hash stays on the phone to open the saved plan where there is no signal. */
+var token, pin, renewing, pinAsk;   // var: authFetch may run before this line
+const noNet = () => new TypeError("Failed to fetch");   // keeps offline edits queued
+async function authFetch(input, init = {}) {
+  const url = String(input.url || input);
+  if (url.includes("/rpc/date_pin_")) return fetch(input, init);
+  const open = !pin && (init.method || "GET") === "GET" && url.includes("/date_activities");
+  if (!token && pin) await renew();
+  if (!token && !open) throw noNet();
+  let used;
+  const send = () => {
+    const headers = new Headers(init.headers); used = token;
+    if (token) headers.set("x-date-token", token);
+    return fetch(input, { ...init, headers });
+  };
+  const res = await send();
+  if (res.status !== 401 || !used) return res;
+  if (token === used) token = null;
+  if (!token) await renew();
+  return send();
+}
+function renew() {
+  return renewing ??= (async () => {
+    const who = me, code = pin;
+    const { data, error } = await sb.rpc("date_pin_login", { p_person: who, p_pin: code });
+    if (error) throw noNet();
+    if (pin !== code || me !== who) throw noNet();
+    if (!data.ok) { lock(); throw noNet(); }
+    token = data.token;
+  })().finally(() => (renewing = null));
+}
+function lock() {
+  token = pin = null; clearSelection();
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  showWho(); askPin(me);
+}
+// A tab left in the background for half an hour counts as a new visit.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") hiddenAt = Date.now();
+  else if (pin && hiddenAt && Date.now() - hiddenAt > 30 * 60e3) lock();
+});
+
+async function pinHash(code, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 200000 }, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+const savedPin = (who) => { try { return JSON.parse(localStorage.getItem("pin_" + who)); } catch { return null; } };
+async function savePin(who, code) {
+  try { const salt = crypto.randomUUID(); localStorage.setItem("pin_" + who, JSON.stringify({ salt, hash: await pinHash(code, salt) })); } catch {}
+}
+const PIN_TEXT = {
+  login: ["Привет, {}!", "Введи свой PIN из 4 цифр."],
+  create: ["{}, придумай PIN", "4 цифры. Они понадобятся при каждом входе."],
+  confirm: ["Повтори PIN", "Введи те же 4 цифры ещё раз."],
+};
+function pinMode(mode, err = "") {
+  pinAsk.mode = mode;
+  $("pinTitle").textContent = PIN_TEXT[mode][0].replace("{}", PEOPLE[pinAsk.who]);
+  $("pinHint").textContent = PIN_TEXT[mode][1];
+  $("pinErr").textContent = err;
+  $("pinInput").value = ""; drawPin();
+  if (err) { const d = $("pinDlg"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
+}
+function drawPin() {
+  const n = $("pinInput").value.length;
+  [...$("pinCells").querySelectorAll("i")].forEach((c, i) => { c.className = i < n ? "on" : i === n ? "next" : ""; });
+}
+const pinBusy = (on) => { pinAsk.busy = on; $("pinDlg").classList.toggle("busy", on); };
+async function askPin(who) {
+  const ask = pinAsk = { who, first: null, busy: false };
+  pinMode("login");
+  if (!$("pinDlg").open) $("pinDlg").showModal();
+  $("pinInput").focus();
+  if (savedPin(who)) return;
+  pinBusy(true); $("pinTitle").textContent = PEOPLE[who]; $("pinHint").textContent = "Секунду…";
+  const { data, error } = await sb.rpc("date_pin_status");
+  if (pinAsk !== ask) return;
+  pinBusy(false);
+  pinMode(error || data.find(r => r.person === who)?.has_pin ? "login" : "create", error ? "Нет связи. Для первого входа на этом телефоне нужен интернет." : "");
+  if ($("pinInput").value.length === 4) submitPin();
+}
+const waitText = (sec) => sec < 5400 ? `${Math.ceil(sec / 60)} мин` : `${Math.ceil(sec / 3600)} ч`;
+async function submitPin() {
+  const ask = pinAsk, who = ask.who, code = $("pinInput").value;
+  if (ask.busy || !/^\d{4}$/.test(code)) return;
+  if (ask.mode === "create") { ask.first = code; pinMode("confirm"); return; }
+  if (ask.mode === "confirm" && code !== ask.first) { pinMode("create", "PIN не совпали. Придумай ещё раз."); return; }
+  pinBusy(true); $("pinErr").textContent = "";
+  const { data, error } = await sb.rpc(ask.mode === "confirm" ? "date_pin_create" : "date_pin_login", { p_person: who, p_pin: code });
+  if (pinAsk !== ask) return;
+  if (error) {
+    const kept = ask.mode === "login" && isNet(error) && savedPin(who);
+    const same = kept && await pinHash(code, kept.salt) === kept.hash;
+    if (pinAsk !== ask) return;
+    pinBusy(false);
+    if (same) { enter(who, code, null); return; }
+    pinMode(ask.mode === "confirm" ? "create" : "login", kept ? "Неверный PIN." : isNet(error) ? "Нет связи. Попробуй, когда появится интернет." : "Не получилось проверить PIN. Попробуй ещё раз.");
+    return;
+  }
+  pinBusy(false);
+  if (data.ok) { savePin(who, code); enter(who, code, data.token); return; }
+  if (data.reason === "no_pin") { localStorage.removeItem("pin_" + who); pinMode("create", "PIN сброшен. Придумай новый."); }
+  else if (data.reason === "exists") pinMode("login", "PIN уже создан. Введи его.");
+  else if (data.reason === "locked") pinMode("login", `Слишком много попыток. Попробуй через ${waitText(data.wait)}.`);
+  else pinMode("login", `Неверный PIN. Осталось попыток: ${data.left}.`);
+}
+function enter(who, code, tok) {
+  pinAsk = null; pin = code; token = tok; hiddenAt = 0;
+  $("pinInput").value = ""; $("pinDlg").close();
+  activitiesReady = null;   // the public list has no own cards
+  choose(who);
+}
+$("pinInput").oninput = (e) => {
+  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+  $("pinErr").textContent = ""; drawPin();
+  if (e.target.value.length === 4) submitPin();
+};
+$("pinForm").onsubmit = (e) => { e.preventDefault(); submitPin(); };
+$("pinCancel").onclick = () => $("pinDlg").close();
+$("pinDlg").onclose = () => { pinAsk = null; };
+
 function choose(person) {
   me = person; localStorage.setItem("who", person);
   clearInterval(reel.timer);
@@ -818,10 +968,10 @@ function tab(name) {
   if (document.startViewTransition && !reduceMotion && $("whoScreen").hidden) document.startViewTransition(run);
   else run();
 }
-document.querySelectorAll("[data-person]").forEach(b => b.onclick = () => choose(b.dataset.person));
+document.querySelectorAll("[data-person]").forEach(b => b.onclick = () => askPin(b.dataset.person));
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => tab(b.dataset.goto));
-$("whoChip").onclick = showWho;
+$("whoChip").onclick = () => { token = pin = null; clearSelection(); showWho(); };
 $("brand").onclick = (e) => { e.preventDefault(); if (me && current) tab("swipe"); };
 
 /* ---------- swipes ---------- */
@@ -2090,7 +2240,8 @@ function endDrag() {
   drag = null;
 }
 
-if (me && PEOPLE[me]) choose(me); else showWho();
+showWho();
+if (me && PEOPLE[me]) askPin(me);
 </script>
 </body>
 </html>
